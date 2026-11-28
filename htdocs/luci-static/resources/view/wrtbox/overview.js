@@ -21,27 +21,41 @@ function formatBytesKB(kb) {
 	return kb + ' KB';
 }
 
-function buildOfficialPanelUrl(st) {
-	if (!st || !st.active_summary || !st.active_summary.clash_port) {
-		return '';
+function buildPanelUrl(st) {
+	var sum = (st && st.active_summary) || {};
+	if (sum.api_port) {
+		var rawApiHost = (sum.api_host || '').trim();
+		var apiHost = (!rawApiHost || rawApiHost === '0.0.0.0' || rawApiHost === '::' || rawApiHost === '[::]' || rawApiHost === '127.0.0.1')
+			? window.location.hostname
+			: rawApiHost.replace(/^\[|\]$/g, '');
+		var apiPort = sum.api_port;
+		var apiSecret = sum.api_secret || '';
+		return 'http://' + apiHost + ':' + apiPort + '/dashboard/'
+			+ (apiSecret ? ('?secret=' + encodeURIComponent(apiSecret)) : '')
+			+ '#/groups';
 	}
-	var rawHost = (st.active_summary.clash_host || '').trim();
-	var host = (!rawHost || rawHost === '0.0.0.0' || rawHost === '::' || rawHost === '[::]' || rawHost === '127.0.0.1')
-		? window.location.hostname
-		: rawHost.replace(/^\[|\]$/g, '');
-	var port = st.active_summary.clash_port;
-	var secret = st.active_summary.clash_secret || '';
 
-	var url = 'http://yacd.metacubex.one/?hostname=' + encodeURIComponent(host)
-		+ '&port=' + encodeURIComponent(String(port));
-	if (secret) {
-		url += '&secret=' + encodeURIComponent(secret);
+	if (sum.clash_port) {
+		var rawHost = (sum.clash_host || '').trim();
+		var host = (!rawHost || rawHost === '0.0.0.0' || rawHost === '::' || rawHost === '[::]' || rawHost === '127.0.0.1')
+			? window.location.hostname
+			: rawHost.replace(/^\[|\]$/g, '');
+		var port = sum.clash_port;
+		var secret = sum.clash_secret || '';
+		var url = 'http://' + host + ':' + port + '/ui/';
+		if (secret) {
+			url += '?hostname=' + encodeURIComponent(host)
+				+ '&port=' + encodeURIComponent(String(port))
+				+ '&secret=' + encodeURIComponent(secret);
+		}
+		return url;
 	}
-	return url;
+
+	return 'http://' + window.location.hostname + ':9191/dashboard/#/groups';
 }
 
 return view.extend({
-	statusTableEl: null,
+	statusBodyEl: null,
 	panelUrlInputEl: null,
 	panelBtnEl: null,
 	panelHintEl: null,
@@ -131,40 +145,52 @@ return view.extend({
 		if (/^https?:\/\//i.test(val)) {
 			this.panelBtnEl.href = val;
 			this.panelBtnEl.style.opacity = '';
-			this.panelBtnEl.style.cursor = 'pointer';
 		} else {
 			this.panelBtnEl.href = '#';
 			this.panelBtnEl.style.opacity = '0.6';
-			this.panelBtnEl.style.cursor = 'pointer';
 		}
 	},
 
 	updatePanelSection: function(st) {
 		if (!this.panelUrlInputEl || !this.panelHintEl) return;
-		var autoUrl = buildOfficialPanelUrl(st);
+		var autoUrl = buildPanelUrl(st);
 		if (!this.panelUserEdited) {
 			this.panelUrlInputEl.value = autoUrl;
 		}
 		this.syncPanelHref();
 
 		this.panelHintEl.style.color = '';
-		if (st && st.active_summary && st.active_summary.clash_port) {
-			var rawHost = (st.active_summary.clash_host || '').trim();
+		var sum = st && st.active_summary;
+		if (sum && sum.api_port) {
+			var rawApiHost = (sum.api_host || '').trim();
+			if (rawApiHost === '127.0.0.1') {
+				this.panelHintEl.style.color = '#e67e22';
+				this.panelHintEl.textContent = _('Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access');
+			} else if (!st.running) {
+				this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
+			} else {
+				this.panelHintEl.textContent = '';
+			}
+		} else if (sum && sum.clash_port) {
+			var rawHost = (sum.clash_host || '').trim();
 			if (rawHost === '127.0.0.1') {
 				this.panelHintEl.style.color = '#e67e22';
 				this.panelHintEl.textContent = _('Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access');
 			} else if (!st.running) {
 				this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
 			} else {
-				this.panelHintEl.textContent = _('Auto-filled from clash_api. You can also edit the URL manually.');
+				this.panelHintEl.textContent = '';
 			}
+		} else if (!st.running) {
+			this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
 		} else {
-			this.panelHintEl.textContent = _('clash_api not detected in active profile; enter panel URL manually.');
+			this.panelHintEl.textContent = _('No panel config detected in profile; using official panel by default.');
 		}
+		this.panelHintEl.style.display = this.panelHintEl.textContent ? 'block' : 'none';
 	},
 
 	renderStatusNodes: function(st) {
-		if (!this.statusTableEl) return;
+		if (!this.statusBodyEl) return;
 
 		var statusBadge = st.running
 			? E('span', { 'style': 'color:#27ae60;font-weight:bold;' }, _('Running (PID: %s, RAM: %s)').format(st.pid || '-', formatBytesKB(st.memory_kb)))
@@ -183,7 +209,7 @@ return view.extend({
 			}));
 		}
 
-		this.statusTableEl.innerHTML = '';
+		this.statusBodyEl.innerHTML = '';
 
 		var rows = [
 			[_('Service'), statusBadge],
@@ -201,7 +227,7 @@ return view.extend({
 
 		var self = this;
 		rows.forEach(function(r) {
-			self.statusTableEl.appendChild(E('tr', { 'class': 'tr' }, [
+			self.statusBodyEl.appendChild(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td left', 'style': 'width:28%;font-weight:bold;' }, r[0]),
 				E('td', { 'class': 'td left' }, r[1])
 			]));
@@ -229,7 +255,7 @@ return view.extend({
 			'.wrtbox-spinner { width:12px; height:12px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; display:inline-block; animation:wrtbox-spin 0.7s linear infinite; }'
 		].join('\n'));
 
-		this.statusTableEl = E('table', { 'class': 'table', 'id': 'wrtbox-status-table' });
+		this.statusBodyEl = E('tbody', {});
 		this.actionMsgEl = E('div', { 'style': 'display:none;margin-top:8px;font-size:12px;' });
 
 		this.serviceBtns = {
@@ -254,13 +280,15 @@ return view.extend({
 			'id': 'wrtbox-panel-url',
 			'type': 'text',
 			'class': 'cbi-input-text',
-			'style': 'flex:1;min-width:220px;',
-			'placeholder': 'http://yacd.metacubex.one/?hostname=' + window.location.hostname + '&port=9090',
+			'style': 'width:100%;max-width:520px;box-sizing:border-box;',
+			'placeholder': 'http://' + window.location.hostname + ':9191/dashboard/#/groups',
 			'input': function() {
 				self.panelUserEdited = (self.panelUrlInputEl.value || '').trim() !== '';
 				self.syncPanelHref();
 			}
 		});
+
+		this.panelHintEl = E('div', { 'style': 'display:none;margin-top:4px;font-size:12px;opacity:0.85;' });
 
 		this.panelBtnEl = E('a', {
 			'id': 'wrtbox-panel-btn',
@@ -276,6 +304,7 @@ return view.extend({
 				var val = (self.panelUrlInputEl.value || '').trim();
 				if (!/^https?:\/\//i.test(val)) {
 					ev.preventDefault();
+					self.panelHintEl.style.display = 'block';
 					self.panelHintEl.style.color = '#c0392b';
 					self.panelHintEl.textContent = _('Please enter a valid http:// or https:// panel URL.');
 					self.panelUrlInputEl.focus();
@@ -285,7 +314,20 @@ return view.extend({
 			}
 		}, _('Open Panel'));
 
-		this.panelHintEl = E('div', { 'style': 'margin-top:6px;font-size:12px;opacity:0.85;' });
+		var panelBodyEl = E('tbody', {}, [
+			E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'style': 'width:28%;font-weight:bold;' }, _('Panel URL')),
+				E('td', { 'class': 'td left' }, [
+					this.panelUrlInputEl,
+					this.panelHintEl
+				])
+			])
+		]);
+
+		var statusTableEl = E('table', { 'class': 'table', 'id': 'wrtbox-status-table' }, [
+			this.statusBodyEl,
+			panelBodyEl
+		]);
 
 		this.renderStatusNodes(st);
 
@@ -299,22 +341,14 @@ return view.extend({
 
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Status')),
-				this.statusTableEl,
+				statusTableEl,
 				E('div', { 'class': 'cbi-page-actions', 'style': 'margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;' }, [
 					this.serviceBtns.start,
 					this.serviceBtns.stop,
-					this.serviceBtns.restart
-				]),
-				this.actionMsgEl
-			]),
-
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Panel')),
-				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 0;' }, [
-					this.panelUrlInputEl,
+					this.serviceBtns.restart,
 					this.panelBtnEl
 				]),
-				this.panelHintEl
+				this.actionMsgEl
 			])
 		]);
 	},

@@ -129,11 +129,8 @@ msgstr "CDN 加速"
 msgid "Accelerate GitHub downloads for core binary installation and updates."
 msgstr "仅用于加速社区版内核下载与更新。"
 
-msgid "CDN Prefix URL"
-msgstr "CDN 加速地址"
-
-msgid "Direct fallback"
-msgstr "失败回退直连"
+msgid "CDN URL"
+msgstr "CDN 地址"
 
 msgid "Core Management"
 msgstr "内核管理"
@@ -297,6 +294,9 @@ msgstr "暂无日志。"
 msgid "Panel"
 msgstr "面板"
 
+msgid "Panel URL"
+msgstr "面板地址"
+
 msgid "Starting..."
 msgstr "启动中..."
 
@@ -324,11 +324,17 @@ msgstr "通信错误：%s"
 msgid "Service is stopped. Start the service before opening the panel."
 msgstr "服务未运行，请先启动服务后再打开面板。"
 
+msgid "Auto-filled from API service config. You can also edit the URL manually."
+msgstr "已自动读取配置中的 API 面板地址，也可手动修改。"
+
 msgid "Auto-filled from clash_api. You can also edit the URL manually."
 msgstr "已自动读取配置中的 Clash API 地址与密钥，也可手动修改。"
 
-msgid "clash_api not detected in active profile; enter panel URL manually."
-msgstr "当前配置未检测到 clash_api，可手动输入面板地址。"
+msgid "Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access"
+msgstr "提示：当前 API 监听为 127.0.0.1，局域网访问请改为 0.0.0.0"
+
+msgid "No panel config detected in profile; using official panel by default."
+msgstr "当前配置未写面板设置，默认启用内置面板（:9191）。"
 
 msgid "Please enter a valid http:// or https:// panel URL."
 msgstr "请输入有效的 http:// 或 https:// 面板地址。"

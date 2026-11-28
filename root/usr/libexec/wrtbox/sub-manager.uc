@@ -95,6 +95,10 @@ function inspectConfigObj(cfg) {
 	let clashPort = null;
 	let clashSecret = '';
 	let clashUi = '';
+	let apiHost = '';
+	let apiPort = null;
+	let apiSecret = '';
+	let apiDashboard = false;
 	let ruleSets = 0;
 	let outboundsCount = 0;
 
@@ -106,6 +110,10 @@ function inspectConfigObj(cfg) {
 			clash_port: null,
 			clash_secret: '',
 			clash_ui: '',
+			api_host: '',
+			api_port: null,
+			api_secret: '',
+			api_dashboard: false,
 			rule_sets: 0,
 			outbounds: 0
 		};
@@ -135,6 +143,21 @@ function inspectConfigObj(cfg) {
 		ruleSets = length(cfg.route.rule_set);
 	}
 
+	if (type(cfg.services) == 'array') {
+		for (let srv in cfg.services) {
+			if (type(srv) != 'object') continue;
+			if (srv.type == 'api') {
+				if (type(srv.listen) == 'string') apiHost = trim(srv.listen);
+				if (srv.listen_port) apiPort = int(srv.listen_port);
+				if (type(srv.secret) == 'string') apiSecret = srv.secret;
+				if (type(srv.dashboard) == 'object') {
+					apiDashboard = srv.dashboard.enabled !== false;
+				}
+				break;
+			}
+		}
+	}
+
 	if (type(cfg.experimental) == 'object' && type(cfg.experimental.clash_api) == 'object') {
 		let ca = cfg.experimental.clash_api;
 		if (type(ca.external_controller) == 'string' && ca.external_controller != '') {
@@ -160,6 +183,10 @@ function inspectConfigObj(cfg) {
 		clash_port: clashPort,
 		clash_secret: clashSecret,
 		clash_ui: clashUi,
+		api_host: apiHost,
+		api_port: apiPort,
+		api_secret: apiSecret,
+		api_dashboard: apiDashboard,
 		rule_sets: ruleSets,
 		outbounds: outboundsCount
 	};
@@ -201,12 +228,38 @@ function prepareProfile(id) {
 	}
 
 	let summary = inspectConfigObj(cfg);
-
-	let candidate = '/tmp/wrtbox_candidate.json';
-	fs.writefile(candidate, sprintf('%.2J\n', cfg));
-
 	let corePath = getMainOption(cursor, 'core_path', '/usr/libexec/wrtbox/sing-box');
-	let chk = checkWithCore(corePath, candidate);
+	let candidate = '/tmp/wrtbox_candidate.json';
+	let chk;
+
+	if (!summary.api_port && !summary.clash_port) {
+		let origRaw = sprintf('%.2J\n', cfg);
+		if (type(cfg.services) != 'array') cfg.services = [];
+		push(cfg.services, {
+			type: 'api',
+			tag: 'api-service',
+			listen: '0.0.0.0',
+			listen_port: 9191,
+			dashboard: {
+				enabled: true,
+				path: 'ui',
+				update_interval: '1d'
+			}
+		});
+		fs.writefile(candidate, sprintf('%.2J\n', cfg));
+		chk = checkWithCore(corePath, candidate);
+		if (chk.ok) {
+			summary = inspectConfigObj(cfg);
+		} else {
+			cfg = parseJsonFlexible(origRaw);
+			fs.writefile(candidate, origRaw);
+			chk = checkWithCore(corePath, candidate);
+		}
+	} else {
+		fs.writefile(candidate, sprintf('%.2J\n', cfg));
+		chk = checkWithCore(corePath, candidate);
+	}
+
 	if (!chk.ok) {
 		fs.unlink(candidate);
 		logTask(sprintf('Validation failed for profile "%s": %s', id, chk.error));

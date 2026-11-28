@@ -91,10 +91,7 @@ msgstr ""
 msgid "CDN Acceleration"
 msgstr ""
 
-msgid "CDN Prefix URL"
-msgstr ""
-
-msgid "Direct fallback"
+msgid "CDN URL"
 msgstr ""
 
 msgid "Core Management"
@@ -202,6 +199,9 @@ msgstr ""
 msgid "Panel"
 msgstr ""
 
+msgid "Panel URL"
+msgstr ""
+
 msgid "Starting..."
 msgstr ""
 
@@ -229,10 +229,16 @@ msgstr ""
 msgid "Service is stopped. Start the service before opening the panel."
 msgstr ""
 
+msgid "Auto-filled from API service config. You can also edit the URL manually."
+msgstr ""
+
 msgid "Auto-filled from clash_api. You can also edit the URL manually."
 msgstr ""
 
-msgid "clash_api not detected in active profile; enter panel URL manually."
+msgid "Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access"
+msgstr ""
+
+msgid "No panel config detected in profile; using official panel by default."
 msgstr ""
 
 msgid "Please enter a valid http:// or https:// panel URL."

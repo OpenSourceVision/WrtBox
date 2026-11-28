@@ -38,7 +38,7 @@ var callGetCoreTask = rpc.declare({
 var callSaveCdn = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'save_cdn',
-	params: ['enabled', 'url', 'fallback']
+	params: ['enabled', 'url']
 });
 
 var callTestCdn = rpc.declare({
@@ -63,13 +63,11 @@ return view.extend({
 		if (!this.mapObj) return Promise.resolve();
 		var enabledOpt = this.mapObj.lookupOption('cdn_enabled', 'main');
 		var urlOpt = this.mapObj.lookupOption('cdn_url', 'main');
-		var fbOpt = this.mapObj.lookupOption('cdn_fallback', 'main');
 
 		var enabled = enabledOpt && enabledOpt[0] ? enabledOpt[0].formvalue('main') : '1';
 		var url = urlOpt && urlOpt[0] ? (urlOpt[0].formvalue('main') || '').trim() : '';
-		var fallback = fbOpt && fbOpt[0] ? fbOpt[0].formvalue('main') : '1';
 
-		return callSaveCdn(enabled || '0', url, fallback || '1');
+		return callSaveCdn(enabled || '0', url);
 	},
 
 	getChannelFromForm: function() {
@@ -123,7 +121,7 @@ return view.extend({
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.taboption('core', form.Value, 'cdn_url', _('CDN Prefix URL'));
+		o = s.taboption('core', form.Value, 'cdn_url', _('CDN URL'));
 		o.value('https://ghfast.top/', 'https://ghfast.top/');
 		o.value('https://gh-proxy.com/', 'https://gh-proxy.com/');
 		o.value('https://gh-proxy.org/', 'https://gh-proxy.org/');
@@ -135,10 +133,6 @@ return view.extend({
 		o.value('https://v6.gh-proxy.com/', 'https://v6.gh-proxy.com/');
 		o.value('https://edgeone.gh-proxy.com/', 'https://edgeone.gh-proxy.com/');
 		o.default = 'https://ghfast.top/';
-		o.depends('cdn_enabled', '1');
-
-		o = s.taboption('core', form.Flag, 'cdn_fallback', _('Direct fallback'));
-		o.default = '1';
 		o.depends('cdn_enabled', '1');
 
 		var cdnTestResultEl = E('div', { 'style': 'margin-top:8px;font-size:12px;' });
