@@ -1,14 +1,15 @@
 .wrtbox-overview,
 .wrtbox-core-settings,
 .wrtbox-page,
-.wrtbox-log-page {
-	--wb-primary: #006fee;
-	--wb-foreground: var(--text-strong, var(--text-color, #252b36));
-	--wb-muted: var(--muted-text, #717987);
-	--wb-surface: var(--surface-color, #fff);
-	--wb-surface-soft: var(--surface-muted, #f4f5f7);
-	--wb-surface-inset: var(--surface-inset, #f4f5f7);
-	--wb-border: var(--border-color, #e4e7ec);
+.wrtbox-log-page,
+.wrtbox-profile-modal {
+	--wb-primary: var(--primary, #5e72e4);
+	--wb-foreground: var(--text-strong, var(--text-color, #e6e6e6));
+	--wb-muted: var(--muted-text, var(--wb-foreground));
+	--wb-surface: var(--surface-color, var(--card-bg, transparent));
+	--wb-surface-soft: var(--surface-muted, color-mix(in srgb, var(--wb-foreground) 5%, transparent));
+	--wb-surface-inset: var(--surface-inset, color-mix(in srgb, var(--wb-foreground) 8%, transparent));
+	--wb-border: var(--border-color, color-mix(in srgb, var(--wb-foreground) 18%, transparent));
 	--wb-radius: 18px;
 	--wb-radius-control: 12px;
 	--wb-shadow: var(--section-shadow, 0 12px 32px rgba(0, 0, 0, .24));
@@ -38,7 +39,7 @@
 	padding: 16px 24px;
 	border: 1px solid var(--wb-border);
 	border-radius: var(--wb-radius);
-	background: var(--wb-surface);
+	background: var(--surface-raised, var(--wb-surface));
 	box-shadow: var(--wb-shadow);
 }
 
@@ -314,6 +315,135 @@
 	font-family: inherit;
 }
 
+.modal:has(.wrtbox-profile-modal) {
+	box-sizing: border-box;
+	width: min(720px, calc(100vw - 32px));
+	max-width: calc(100vw - 32px);
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+}
+
+.modal:has(.wrtbox-profile-modal) .modal-header {
+	padding: 16px 22px;
+	border-color: var(--wb-border, var(--border-color, rgba(127, 140, 170, .24)));
+	background: var(--wb-surface, var(--surface-color, transparent));
+	font-size: 18px;
+	line-height: 1.35;
+	color: var(--wb-foreground, var(--text-strong, var(--text-color, #e6e6e6)));
+}
+
+.modal:has(.wrtbox-profile-modal) .modal-body {
+	padding: 20px 24px;
+}
+
+.modal:has(.wrtbox-profile-modal.is-wide) {
+	width: min(920px, calc(100vw - 32px));
+}
+
+.wrtbox-profile-modal {
+	display: grid;
+	gap: 16px;
+	width: 100%;
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--wb-foreground);
+}
+
+.wrtbox-profile-modal .wrtbox-form-field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	color: var(--wb-foreground);
+	font-size: 14px;
+}
+
+.wrtbox-profile-modal .wrtbox-form-field > span,
+.wrtbox-profile-modal .wrtbox-form-heading > strong {
+	color: var(--wb-foreground);
+	font-size: 14px;
+	font-weight: 650;
+}
+
+.wrtbox-profile-modal .wrtbox-form-field .cbi-input-text,
+.wrtbox-profile-modal .wrtbox-form-field input[type="file"],
+.wrtbox-profile-modal .wrtbox-form-field textarea {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	min-height: 42px;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--wb-border);
+	border-radius: var(--wb-radius-control);
+	background: var(--wb-surface-inset);
+	color: var(--wb-foreground);
+	font: inherit;
+}
+
+.wrtbox-profile-modal .wrtbox-form-field input[type="file"] {
+	color: var(--wb-muted);
+}
+
+.wrtbox-profile-modal .wrtbox-form-field input[type="file"]::file-selector-button {
+	margin-right: 12px;
+	padding: 7px 11px;
+	border: 1px solid var(--wb-border);
+	border-radius: 8px;
+	background: var(--wb-surface-soft);
+	color: var(--wb-foreground);
+	font: inherit;
+	cursor: pointer;
+}
+
+.wrtbox-profile-modal .wrtbox-form-field textarea {
+	height: clamp(220px, 38vh, 360px);
+	resize: vertical;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.wrtbox-profile-modal .wrtbox-form-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+.wrtbox-profile-modal .wrtbox-form-heading .cbi-button {
+	min-width: 100px;
+	height: 36px;
+	min-height: 36px;
+	font-size: 13px;
+}
+
+.wrtbox-profile-modal .wrtbox-modal-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--wb-border);
+}
+
+.wrtbox-profile-modal .wrtbox-modal-actions .cbi-button {
+	min-width: 100px;
+	height: 40px;
+	min-height: 40px;
+}
+
+.wrtbox-profile-modal .wrtbox-form-error {
+	margin: 0;
+	color: var(--danger, #f5365c);
+	font-size: 13px;
+}
+
 .wrtbox-overview .ov-cell-label,
 .wrtbox-overview .ov-cell-sub,
 .wrtbox-overview .ov-meta-pill,
@@ -330,6 +460,10 @@
 
 .wrtbox-page .cbi-section-table tbody tr:hover {
 	background: var(--wb-surface-soft);
+}
+
+.wrtbox-page .cbi-section-table th {
+	color: var(--wb-foreground);
 }
 
 .wrtbox-log-page .wrtbox-log-card {
@@ -353,6 +487,28 @@
 	.wrtbox-log-page > .page-title-bar {
 		min-height: 56px;
 		padding: 12px 16px;
+	}
+
+	.modal:has(.wrtbox-profile-modal) {
+		width: calc(100vw - 24px);
+		max-width: calc(100vw - 24px);
+		max-height: calc(100vh - 24px);
+	}
+
+	.modal:has(.wrtbox-profile-modal) .modal-header {
+		padding: 14px 16px;
+	}
+
+	.modal:has(.wrtbox-profile-modal) .modal-body {
+		padding: 16px;
+	}
+
+	.wrtbox-profile-modal {
+		gap: 12px;
+	}
+
+	.wrtbox-profile-modal .wrtbox-form-field textarea {
+		height: clamp(160px, 32vh, 260px);
 	}
 
 	.wrtbox-core-settings .cbi-section {
