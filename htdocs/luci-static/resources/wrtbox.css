@@ -19,7 +19,7 @@
 
 .wrtbox-overview-page #ov-hero-bar {
 	border: 1px solid var(--wrtbox-border);
-	border-radius: 8px;
+	border-radius: 4px;
 	background: var(--wrtbox-surface);
 	padding: 0.75rem 1rem 0.25rem;
 }
@@ -92,7 +92,7 @@
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	border: 1px solid var(--wrtbox-border);
-	border-radius: 8px;
+	border-radius: 4px;
 	overflow: hidden;
 	background: var(--wrtbox-surface);
 }
@@ -102,8 +102,8 @@
 	flex-direction: column;
 	justify-content: flex-start;
 	margin: 0;
-	min-height: 8.25rem;
-	padding: 1.25rem 1.25rem 1rem;
+	min-height: 5.5rem;
+	padding: 0.75rem 1rem;
 	border: 0;
 	border-right: 1px solid var(--wrtbox-border);
 	border-bottom: 1px solid var(--wrtbox-border);
@@ -111,14 +111,14 @@
 
 .wrtbox-system-grid .cbi-value-title {
 	width: auto;
-	margin: 0 0 1rem;
-	font-size: 1rem;
-	font-weight: 600;
+	margin: 0 0 0.65rem;
+	font-size: 0.95rem;
+	font-weight: normal;
 }
 
 .wrtbox-system-grid .cbi-value-field {
 	width: auto;
-	font-size: 1.05rem;
+	font-size: 1rem;
 }
 
 .wrtbox-system-grid .cbi-value:nth-child(2n) {
@@ -132,7 +132,7 @@
 .wrtbox-profiles-page .cbi-section-table,
 .wrtbox-log-page #wrtbox-log-viewer {
 	border: 1px solid var(--wrtbox-border);
-	border-radius: 8px;
+	border-radius: 4px;
 }
 
 .wrtbox-profiles-page .cbi-section-table th,
@@ -151,8 +151,8 @@
 
 .wrtbox-profile-status-active {
 	color: var(--wrtbox-success);
-	border-color: color-mix(in srgb, var(--wrtbox-success) 35%, transparent);
-	background: color-mix(in srgb, var(--wrtbox-success) 10%, transparent);
+	border-color: var(--wrtbox-success);
+	background: transparent;
 }
 
 .wrtbox-profile-actions {
@@ -172,7 +172,7 @@
 .wrtbox-settings-page .cbi-section,
 .wrtbox-profiles-page .cbi-section {
 	border: 1px solid var(--wrtbox-border);
-	border-radius: 8px;
+	border-radius: 4px;
 	background: var(--wrtbox-surface);
 	padding: 0.75rem 1rem 0.25rem;
 }
