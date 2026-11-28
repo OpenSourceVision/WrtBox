@@ -124,17 +124,24 @@ return view.extend({
 		o.rmempty = false;
 
 		o = s.taboption('core', form.Value, 'cdn_url', _('CDN Prefix URL'));
-		o.value('https://gh-proxy.com/', 'https://gh-proxy.com/');
 		o.value('https://ghfast.top/', 'https://ghfast.top/');
+		o.value('https://gh-proxy.com/', 'https://gh-proxy.com/');
+		o.value('https://gh-proxy.org/', 'https://gh-proxy.org/');
+		o.value('https://ghproxy.net/', 'https://ghproxy.net/');
+		o.value('https://gh.llkk.cc/', 'https://gh.llkk.cc/');
+		o.value('https://ghproxy.cc/', 'https://ghproxy.cc/');
 		o.value('https://mirror.ghproxy.com/', 'https://mirror.ghproxy.com/');
-		o.default = 'https://gh-proxy.com/';
+		o.value('https://gh.ddlc.top/', 'https://gh.ddlc.top/');
+		o.value('https://v6.gh-proxy.com/', 'https://v6.gh-proxy.com/');
+		o.value('https://edgeone.gh-proxy.com/', 'https://edgeone.gh-proxy.com/');
+		o.default = 'https://ghfast.top/';
 		o.depends('cdn_enabled', '1');
 
 		o = s.taboption('core', form.Flag, 'cdn_fallback', _('Direct fallback'));
 		o.default = '1';
 		o.depends('cdn_enabled', '1');
 
-		var cdnTestResultEl = E('span', { 'style': 'margin-left:8px;font-size:12px;' });
+		var cdnTestResultEl = E('div', { 'style': 'margin-top:8px;font-size:12px;' });
 		var updateInfoEl = E('div', { 'style': 'margin-top:8px;font-size:12px;' },
 			st.core_exists
 				? _('Current: %s (%s)').format(st.core_version || st.core_tag || _('Installed'), st.arch || '-')
@@ -274,26 +281,61 @@ return view.extend({
 					E('button', {
 						'type': 'button',
 						'class': 'cbi-button',
-						'click': function() {
+						'click': function(ev) {
+							var btn = ev.currentTarget;
 							var urlOpt = self.mapObj.lookupOption('cdn_url', 'main');
+							var enabledOpt = self.mapObj.lookupOption('cdn_enabled', 'main');
 							var url = urlOpt && urlOpt[0] ? (urlOpt[0].formvalue('main') || '').trim() : '';
+							btn.disabled = true;
 							cdnTestResultEl.style.color = '';
-							cdnTestResultEl.textContent = _('Testing...');
-							self.syncCdnFromForm().then(function() {
-								return callTestCdn(url);
-							}).then(function(res) {
-								if (res && res.ok) {
-									cdnTestResultEl.style.color = '#27ae60';
-									cdnTestResultEl.textContent = _('OK (HTTP %d, %d ms)').format(res.http_code, res.latency_ms);
+							cdnTestResultEl.innerHTML = '';
+							cdnTestResultEl.appendChild(E('span', { 'class': 'spinning' }, _('Testing all CDNs...')));
+							callTestCdn(url).then(function(res) {
+								btn.disabled = false;
+								cdnTestResultEl.innerHTML = '';
+								if (res && res.ok && res.best_url) {
+									if (enabledOpt && enabledOpt[0] && enabledOpt[0].getUIElement) {
+										var enEl = enabledOpt[0].getUIElement('main');
+										if (enEl && enEl.setValue) enEl.setValue('1');
+									}
+									if (urlOpt && urlOpt[0] && urlOpt[0].getUIElement) {
+										var urlEl = urlOpt[0].getUIElement('main');
+										if (urlEl && urlEl.setValue) urlEl.setValue(res.best_url);
+									}
+									cdnTestResultEl.appendChild(E('div', { 'style': 'color:#27ae60;font-weight:bold;margin-bottom:6px;' },
+										_('Fastest: %s (%d ms, %d/%d available)').format(
+											res.best_url,
+											res.best_latency_ms || 0,
+											res.available || 0,
+											res.tested || 0
+										)));
+									if (res.results && res.results.length > 0) {
+										cdnTestResultEl.appendChild(E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:6px;' },
+											res.results.map(function(item) {
+												var isBest = item.url === res.best_url;
+												var label = item.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+												var txt = item.ok ? (label + ' (' + item.latency_ms + 'ms)') : (label + ' (' + _('Failed') + ')');
+												var bg = isBest ? '#27ae60' : (item.ok ? '#34495e' : '#95a5a6');
+												return E('span', {
+													'style': 'display:inline-block;padding:2px 6px;border-radius:3px;font-size:11px;color:#fff;background:' + bg + ';opacity:' + (item.ok ? '1' : '0.65') + ';'
+												}, txt);
+											})
+										));
+									}
 								} else {
 									cdnTestResultEl.style.color = '#c0392b';
-									cdnTestResultEl.textContent = (res && res.error) || _('Failed');
+									cdnTestResultEl.textContent = (res && res.error) || _('All CDN nodes failed or timed out');
 								}
+							}).catch(function(err) {
+								btn.disabled = false;
+								cdnTestResultEl.innerHTML = '';
+								cdnTestResultEl.style.color = '#c0392b';
+								cdnTestResultEl.textContent = _('Failed: %s').format(err && err.message ? err.message : (err || 'unknown'));
 							});
 						}
-					}, _('Test CDN')),
-					cdnTestResultEl
+					}, _('Test CDN'))
 				]),
+				cdnTestResultEl,
 				updateInfoEl,
 				progressBoxEl
 			]);

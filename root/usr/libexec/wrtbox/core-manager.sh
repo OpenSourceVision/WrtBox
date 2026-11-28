@@ -4,6 +4,7 @@
 REPO="reF1nd/sing-box-releases"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
+DEFAULT_CDNS="https://ghfast.top/ https://gh-proxy.com/ https://gh-proxy.org/ https://ghproxy.net/ https://gh.llkk.cc/ https://ghproxy.cc/ https://mirror.ghproxy.com/ https://gh.ddlc.top/ https://v6.gh-proxy.com/ https://edgeone.gh-proxy.com/"
 TASK_STATE="/tmp/wrtbox_core_task.json"
 TASK_LOCK="/tmp/wrtbox_core_update.lock"
 TASK_LOG="/tmp/log/wrtbox-tasks.log"
@@ -91,9 +92,15 @@ detect_arch() {
 
 apply_cdn() {
 	local raw_url="$1"
+	local custom_cdn="$2"
 	local cdn_enabled cdn_url
-	cdn_enabled="$(get_uci cdn_enabled 1)"
-	cdn_url="$(get_uci cdn_url 'https://gh-proxy.com/')"
+	if [ -n "$custom_cdn" ]; then
+		cdn_enabled="1"
+		cdn_url="$custom_cdn"
+	else
+		cdn_enabled="$(get_uci cdn_enabled 1)"
+		cdn_url="$(get_uci cdn_url 'https://ghfast.top/')"
+	fi
 
 	if [ "$cdn_enabled" != "1" ] || [ -z "$cdn_url" ]; then
 		printf '%s' "$raw_url"
@@ -121,13 +128,174 @@ get_current_version() {
 	fi
 }
 
+fetch_via_atom() {
+	local channel="$1"
+	local target_tag="$2"
+	local arch="$3"
+	local cdn_enabled="$4"
+	local cdn_url="$5"
+	local use_cdn_prefix="$6"
+	local atom_tmp="$7"
+	local assets_tmp="$8"
+
+	local atom_fetch_url="$ATOM_URL"
+	if [ -n "$use_cdn_prefix" ]; then
+		atom_fetch_url="$(apply_cdn "$ATOM_URL" "$use_cdn_prefix")"
+	fi
+
+	if ! curl -fsSL --connect-timeout 6 --max-time 12 -H "User-Agent: luci-app-wrtbox" "$atom_fetch_url" -o "$atom_tmp" 2>/dev/null; then
+		return 1
+	fi
+	if ! grep -qE '<feed|<entry' "$atom_tmp" 2>/dev/null; then
+		return 1
+	fi
+
+	local resolved_tag
+	resolved_tag="$(ucode -e '
+		let fs = require("fs");
+		let xml = fs.readfile(ARGV[0]) || "";
+		let channel = ARGV[1];
+		let target = ARGV[2];
+		let tags = [];
+		let re = /<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/g;
+		let m;
+		while ((m = re.exec(xml)) !== null) {
+			push(tags, m[1]);
+		}
+		if (length(tags) == 0) {
+			let re2 = /releases\/tag\/([^"<\s]+)/g;
+			while ((m = re2.exec(xml)) !== null) {
+				if (index(tags, m[1]) < 0) push(tags, m[1]);
+			}
+		}
+		if (target != "" && index(tags, target) >= 0) {
+			print(target);
+			exit(0);
+		}
+		for (let t in tags) {
+			let is_pre = match(t, /-(alpha|beta|rc|dev|test)/i) != null;
+			if (channel == "stable" && !is_pre) {
+				print(t);
+				exit(0);
+			}
+			if (channel == "prerelease") {
+				print(t);
+				exit(0);
+			}
+		}
+		if (length(tags) > 0) print(tags[0]);
+	' "$atom_tmp" "$channel" "$target_tag")"
+
+	if [ -z "$resolved_tag" ]; then
+		return 1
+	fi
+
+	local exp_raw="https://github.com/${REPO}/releases/expanded_assets/${resolved_tag}"
+	local exp_url="$exp_raw"
+	if [ -n "$use_cdn_prefix" ]; then
+		exp_url="$(apply_cdn "$exp_raw" "$use_cdn_prefix")"
+	fi
+
+	if ! curl -fsSL --connect-timeout 6 --max-time 12 -H "User-Agent: luci-app-wrtbox" "$exp_url" -o "$assets_tmp" 2>/dev/null; then
+		return 1
+	fi
+
+	ucode -e '
+		let fs = require("fs");
+		let html = fs.readfile(ARGV[0]) || "";
+		let tag = ARGV[1];
+		let arch = ARGV[2];
+		let channel = ARGV[3];
+		let cdn_enabled = ARGV[4];
+		let cdn_url = ARGV[5];
+		let current_ver = ARGV[6];
+
+		let links = [];
+		let re = /href="([^"]*\/releases\/download\/[^"]+\.tar\.gz)"/g;
+		let m;
+		while ((m = re.exec(html)) !== null) {
+			let href = m[1];
+			if (substr(href, 0, 1) == "/") href = "https://github.com" + href;
+			let parts = split(href, "/");
+			push(links, { name: parts[length(parts) - 1], url: href });
+		}
+
+		function scoreAsset(name, arch) {
+			let low = lc(name);
+			if (!match(low, /linux/) || !match(low, /\.tar\.gz$/)) return -1;
+			if (match(low, /android|windows|darwin|macos|ios|sha256|\.sig$/)) return -1;
+
+			let s = 0;
+			if (arch == "amd64-v3") {
+				if (!match(low, /amd64|x86_64/)) return -1;
+				if (match(low, /amd64[-_]?v3/)) s += 100;
+				else if (match(low, /amd64[-_]?v1/)) s += 30;
+				else s += 60;
+			} else if (arch == "amd64-v1") {
+				if (!match(low, /amd64|x86_64/)) return -1;
+				if (match(low, /amd64[-_]?v3/)) return -1;
+				if (match(low, /amd64[-_]?v1/)) s += 100;
+				else s += 80;
+			} else if (arch == "arm64") {
+				if (!match(low, /arm64|aarch64/)) return -1;
+				s += 90;
+			} else if (arch == "armv7") {
+				if (!match(low, /armv7/)) return -1;
+				s += 90;
+			} else {
+				if (!match(low, arch)) return -1;
+				s += 80;
+			}
+			if (match(low, /purego|musl/)) s += 10;
+			return s;
+		}
+
+		let best = null;
+		let bestScore = -1;
+		for (let a in links) {
+			let sc = scoreAsset(a.name, arch);
+			if (sc > bestScore) {
+				bestScore = sc;
+				best = a;
+			}
+		}
+
+		if (!best) {
+			printf("%J\n", { ok: false, error: "No matching linux .tar.gz asset found for arch " + arch + " in tag " + tag });
+			exit(1);
+		}
+
+		let accel = best.url;
+		if (cdn_enabled == "1" && cdn_url != "") {
+			if (index(cdn_url, "%s") >= 0) accel = replace(cdn_url, "%s", best.url);
+			else if (substr(cdn_url, -1) == "/") accel = cdn_url + best.url;
+			else accel = cdn_url + "/" + best.url;
+		}
+
+		let is_pre = match(tag, /-(alpha|beta|rc|dev|test)/i) != null;
+		printf("%J\n", {
+			ok: true,
+			source: "atom-cdn",
+			channel: channel,
+			tag: tag,
+			prerelease: is_pre,
+			published_at: "",
+			arch: arch,
+			asset_name: best.name,
+			download_url: best.url,
+			accelerated_url: accel,
+			current_version: current_ver
+		});
+	' "$assets_tmp" "$resolved_tag" "$arch" "$channel" "$cdn_enabled" "$cdn_url" "$(get_current_version)"
+}
+
 fetch_release_info() {
 	local channel="$1"
 	local target_tag="$2"
 	local arch cdn_enabled cdn_url cdn_fallback
 	arch="$(detect_arch)"
 	cdn_enabled="$(get_uci cdn_enabled 1)"
-	cdn_url="$(get_uci cdn_url 'https://gh-proxy.com/')"
+	cdn_url="$(get_uci cdn_url 'https://ghfast.top/')"
 	cdn_fallback="$(get_uci cdn_fallback 1)"
 
 	local api_tmp="/tmp/wrtbox_api_$$.json"
@@ -135,155 +303,29 @@ fetch_release_info() {
 	local assets_tmp="/tmp/wrtbox_assets_$$.html"
 	local got_api=0
 
-	if curl -fsSL --connect-timeout 10 --max-time 25 -H "Accept: application/vnd.github+json" -H "User-Agent: luci-app-wrtbox" "$API_URL" -o "$api_tmp" 2>/dev/null; then
+	if [ "$cdn_enabled" = "1" ] && [ -n "$cdn_url" ]; then
+		if fetch_via_atom "$channel" "$target_tag" "$arch" "$cdn_enabled" "$cdn_url" "$cdn_url" "$atom_tmp" "$assets_tmp"; then
+			rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
+			return 0
+		fi
+	fi
+
+	if curl -fsSL --connect-timeout 5 --max-time 12 -H "Accept: application/vnd.github+json" -H "User-Agent: luci-app-wrtbox" "$API_URL" -o "$api_tmp" 2>/dev/null; then
 		if [ -s "$api_tmp" ] && head -c 5 "$api_tmp" | grep -q '\['; then
 			got_api=1
 		fi
 	fi
 
-	if [ "$got_api" -eq 0 ] && [ "$cdn_enabled" = "1" ]; then
-		local accel_atom
-		accel_atom="$(apply_cdn "$ATOM_URL")"
-		if curl -fsSL --connect-timeout 10 --max-time 25 -H "User-Agent: luci-app-wrtbox" "$accel_atom" -o "$atom_tmp" 2>/dev/null; then
-			# Resolve tag from Atom feed via ucode, then fetch expanded_assets via CDN
-			local resolved_tag
-			resolved_tag="$(ucode -e '
-				let fs = require("fs");
-				let xml = fs.readfile(ARGV[0]) || "";
-				let channel = ARGV[1];
-				let target = ARGV[2];
-				let tags = [];
-				let re = /<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/g;
-				let m;
-				while ((m = re.exec(xml)) !== null) {
-					push(tags, m[1]);
-				}
-				if (length(tags) == 0) {
-					let re2 = /releases\/tag\/([^"<\s]+)/g;
-					while ((m = re2.exec(xml)) !== null) {
-						if (index(tags, m[1]) < 0) push(tags, m[1]);
-					}
-				}
-				if (target != "" && index(tags, target) >= 0) {
-					print(target);
-					exit(0);
-				}
-				for (let t in tags) {
-					let is_pre = match(t, /-(alpha|beta|rc|dev|test)/i) != null;
-					if (channel == "stable" && !is_pre) {
-						print(t);
-						exit(0);
-					}
-					if (channel == "prerelease") {
-						print(t);
-						exit(0);
-					}
-				}
-				if (length(tags) > 0) print(tags[0]);
-			' "$atom_tmp" "$channel" "$target_tag")"
-
-			if [ -n "$resolved_tag" ]; then
-				local exp_url
-				exp_url="$(apply_cdn "https://github.com/${REPO}/releases/expanded_assets/${resolved_tag}")"
-				if curl -fsSL --connect-timeout 10 --max-time 25 -H "User-Agent: luci-app-wrtbox" "$exp_url" -o "$assets_tmp" 2>/dev/null; then
-					ucode -e '
-						let fs = require("fs");
-						let html = fs.readfile(ARGV[0]) || "";
-						let tag = ARGV[1];
-						let arch = ARGV[2];
-						let channel = ARGV[3];
-						let cdn_enabled = ARGV[4];
-						let cdn_url = ARGV[5];
-						let current_ver = ARGV[6];
-
-						let links = [];
-						let re = /href="([^"]*\/releases\/download\/[^"]+\.tar\.gz)"/g;
-						let m;
-						while ((m = re.exec(html)) !== null) {
-							let href = m[1];
-							if (substr(href, 0, 1) == "/") href = "https://github.com" + href;
-							let parts = split(href, "/");
-							push(links, { name: parts[length(parts) - 1], url: href });
-						}
-
-						function scoreAsset(name, arch) {
-							let low = lc(name);
-							if (!match(low, /linux/) || !match(low, /\.tar\.gz$/)) return -1;
-							if (match(low, /android|windows|darwin|macos|ios|sha256|\.sig$/)) return -1;
-
-							let s = 0;
-							if (arch == "amd64-v3") {
-								if (!match(low, /amd64|x86_64/)) return -1;
-								if (match(low, /amd64[-_]?v3/)) s += 100;
-								else if (match(low, /amd64[-_]?v1/)) s += 30;
-								else s += 60;
-							} else if (arch == "amd64-v1") {
-								if (!match(low, /amd64|x86_64/)) return -1;
-								if (match(low, /amd64[-_]?v3/)) return -1;
-								if (match(low, /amd64[-_]?v1/)) s += 100;
-								else s += 80;
-							} else if (arch == "arm64") {
-								if (!match(low, /arm64|aarch64/)) return -1;
-								s += 90;
-							} else if (arch == "armv7") {
-								if (!match(low, /armv7/)) return -1;
-								s += 90;
-							} else {
-								if (!match(low, arch)) return -1;
-								s += 80;
-							}
-							if (match(low, /purego|musl/)) s += 10;
-							return s;
-						}
-
-						let best = null;
-						let bestScore = -1;
-						for (let a in links) {
-							let sc = scoreAsset(a.name, arch);
-							if (sc > bestScore) {
-								bestScore = sc;
-								best = a;
-							}
-						}
-
-						if (!best) {
-							printf("%J\n", { ok: false, error: "No matching linux .tar.gz asset found for arch " + arch + " in tag " + tag });
-							exit(1);
-						}
-
-						let accel = best.url;
-						if (cdn_enabled == "1" && cdn_url != "") {
-							if (index(cdn_url, "%s") >= 0) accel = replace(cdn_url, "%s", best.url);
-							else if (substr(cdn_url, -1) == "/") accel = cdn_url + best.url;
-							else accel = cdn_url + "/" + best.url;
-						}
-
-						let is_pre = match(tag, /-(alpha|beta|rc|dev|test)/i) != null;
-						printf("%J\n", {
-							ok: true,
-							source: "atom-cdn",
-							channel: channel,
-							tag: tag,
-							prerelease: is_pre,
-							published_at: "",
-							arch: arch,
-							asset_name: best.name,
-							download_url: best.url,
-							accelerated_url: accel,
-							current_version: current_ver
-						});
-					' "$assets_tmp" "$resolved_tag" "$arch" "$channel" "$cdn_enabled" "$cdn_url" "$(get_current_version)"
-					local rc=$?
-					rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
-					return $rc
-				fi
-			fi
+	if [ "$got_api" -eq 0 ] && [ "$cdn_fallback" = "1" ]; then
+		if fetch_via_atom "$channel" "$target_tag" "$arch" "$cdn_enabled" "$cdn_url" "" "$atom_tmp" "$assets_tmp"; then
+			rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
+			return 0
 		fi
 	fi
 
 	if [ "$got_api" -eq 0 ]; then
 		rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
-		ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata from GitHub API and CDN fallback." });'
+		ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata from GitHub API and CDN." });'
 		return 1
 	fi
 
@@ -592,25 +634,103 @@ uninstall_core() {
 }
 
 test_cdn() {
-	local test_url="${1:-$(get_uci cdn_url 'https://gh-proxy.com/')}"
-	local probe="https://raw.githubusercontent.com/SagerNet/sing-box/main/README.md"
-	local target
-	case "$test_url" in
-		*%s*) target="$(printf '%s' "$test_url" | sed "s|%s|$probe|g")" ;;
-		*/) target="${test_url}${probe}" ;;
-		*) target="${test_url}/${probe}" ;;
-	esac
+	local extra_url="$1"
+	local current_url
+	current_url="$(get_uci cdn_url '')"
+	local probe="$ATOM_URL"
+	local tmp_dir="/tmp/wrtbox_cdntest_$$"
+	mkdir -p "$tmp_dir"
 
-	local res
-	res="$(curl -fsSL -o /dev/null -w '%{http_code} %{time_total}' --connect-timeout 8 --max-time 12 "$target" 2>/dev/null)"
-	if [ $? -eq 0 ]; then
-		local code latency
-		code="$(echo "$res" | awk '{print $1}')"
-		latency="$(echo "$res" | awk '{printf "%.0f", $2 * 1000}')"
-		printf '{"ok":true,"http_code":%s,"latency_ms":%s,"url":"%s"}\n' "$code" "$latency" "$target"
-	else
-		printf '{"ok":false,"error":"Connection failed or timed out","url":"%s"}\n' "$target"
+	local candidates="$DEFAULT_CDNS"
+	for u in "$extra_url" "$current_url"; do
+		[ -n "$u" ] || continue
+		case " $candidates " in
+			*" $u "*) ;;
+			*) candidates="$candidates $u" ;;
+		esac
+	done
+
+	local idx=0
+	for u in $candidates; do
+		idx=$((idx + 1))
+		(
+			local target body_file res code latency ok_flag
+			target="$(apply_cdn "$probe" "$u")"
+			body_file="${tmp_dir}/${idx}.body"
+			ok_flag=0
+			code=0
+			latency=99999
+			res="$(curl -fsSL -o "$body_file" -w '%{http_code} %{time_total}' --connect-timeout 4 --max-time 6 -H "User-Agent: luci-app-wrtbox" "$target" 2>/dev/null)"
+			if [ $? -eq 0 ] && [ -s "$body_file" ] && grep -qE '<feed|<entry' "$body_file" 2>/dev/null; then
+				code="$(echo "$res" | awk '{print $1}')"
+				latency="$(echo "$res" | awk '{printf "%.0f", $2 * 1000}')"
+				if [ "${code:-0}" -ge 200 ] && [ "${code:-0}" -lt 400 ]; then
+					ok_flag=1
+				fi
+			fi
+			rm -f "$body_file"
+			printf '%s\t%s\t%s\t%s\n' "$ok_flag" "$latency" "${code:-0}" "$u" > "${tmp_dir}/${idx}.res"
+		) &
+	done
+	wait
+
+	local json_out best_url
+	json_out="$(ucode -e '
+		let fs = require("fs");
+		let dir = ARGV[0];
+		let files = fs.lsdir(dir) || [];
+		let results = [];
+		for (let f in files) {
+			if (!match(f, /\.res$/)) continue;
+			let line = trim(fs.readfile(dir + "/" + f) || "");
+			if (line == "") continue;
+			let parts = split(line, "\t");
+			if (length(parts) < 4) continue;
+			push(results, {
+				ok: parts[0] == "1",
+				latency_ms: int(parts[1]),
+				http_code: int(parts[2]),
+				url: parts[3]
+			});
+		}
+		results = sort(results, (a, b) => {
+			if (a.ok != b.ok) return a.ok ? -1 : 1;
+			return a.latency_ms - b.latency_ms;
+		});
+		let avail = filter(results, (r) => r.ok);
+		let best = length(avail) > 0 ? avail[0] : null;
+		if (best) {
+			printf("%J\n", {
+				ok: true,
+				best_url: best.url,
+				best_latency_ms: best.latency_ms,
+				best_http_code: best.http_code,
+				tested: length(results),
+				available: length(avail),
+				results: results
+			});
+		} else {
+			printf("%J\n", {
+				ok: false,
+				error: "All CDN nodes failed or timed out",
+				tested: length(results),
+				available: 0,
+				results: results
+			});
+		}
+	' "$tmp_dir")"
+
+	rm -rf "$tmp_dir"
+
+	best_url="$(printf '%s' "$json_out" | ucode -e 'let fs=require("fs"); let d=json(fs.stdin.read("all")); print(d.best_url || "");' 2>/dev/null)"
+	if [ -n "$best_url" ]; then
+		uci set wrtbox.main.cdn_enabled='1'
+		uci set wrtbox.main.cdn_url="$best_url"
+		uci commit wrtbox
+		log_task "Auto-selected fastest CDN: ${best_url}"
 	fi
+
+	printf '%s\n' "$json_out"
 }
 
 case "$1" in

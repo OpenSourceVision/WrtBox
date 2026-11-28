@@ -38,6 +38,56 @@ function getMainOption(cursor, key, def) {
 	return (v !== null && v !== '') ? v : def;
 }
 
+function stripJsonComments(str) {
+	if (type(str) != 'string') return '';
+	let out = [];
+	let i = 0;
+	let n = length(str);
+	let inStr = false;
+	let esc = false;
+
+	while (i < n) {
+		let ch = substr(str, i, 1);
+		let next = (i + 1 < n) ? substr(str, i + 1, 1) : '';
+		if (inStr) {
+			push(out, ch);
+			if (esc) {
+				esc = false;
+			} else if (ch == '\\') {
+				esc = true;
+			} else if (ch == '"') {
+				inStr = false;
+			}
+			i++;
+		} else {
+			if (ch == '"') {
+				inStr = true;
+				push(out, ch);
+				i++;
+			} else if (ch == '/' && next == '/') {
+				i += 2;
+				while (i < n && substr(str, i, 1) != '\n') i++;
+			} else if (ch == '/' && next == '*') {
+				i += 2;
+				while (i + 1 < n && !(substr(str, i, 1) == '*' && substr(str, i + 1, 1) == '/')) i++;
+				i += 2;
+			} else {
+				push(out, ch);
+				i++;
+			}
+		}
+	}
+	return join('', out);
+}
+
+function parseJsonFlexible(raw) {
+	try {
+		return json(raw);
+	} catch (e) {
+		return json(stripJsonComments(raw));
+	}
+}
+
 function inspectConfigObj(cfg) {
 	let modes = [];
 	let tunIfaces = [];
@@ -89,6 +139,8 @@ function inspectConfigObj(cfg) {
 		let ca = cfg.experimental.clash_api;
 		if (type(ca.external_controller) == 'string' && ca.external_controller != '') {
 			let ec = trim(ca.external_controller);
+			ec = replace(ec, /^https?:\/\//, '');
+			ec = replace(ec, /\/.*$/, '');
 			let m = match(ec, /^(.*):(\d+)$/);
 			if (m) {
 				clashHost = trim(m[1]);
@@ -139,7 +191,7 @@ function prepareProfile(id) {
 
 	let cfg;
 	try {
-		cfg = json(raw);
+		cfg = parseJsonFlexible(raw);
 	} catch (e) {
 		return { ok: false, error: 'Invalid JSON syntax: ' + e };
 	}
@@ -210,7 +262,7 @@ function fetchSubscription(id) {
 
 	let parsed;
 	try {
-		parsed = json(raw);
+		parsed = parseJsonFlexible(raw);
 	} catch (e) {
 		let msg = sprintf('Subscription "%s" is not valid sing-box JSON: %s', name, e);
 		logTask('ERROR: ' + msg);
@@ -297,7 +349,7 @@ if (action == 'inspect') {
 		exit(1);
 	}
 	try {
-		let cfg = json(raw);
+		let cfg = parseJsonFlexible(raw);
 		printf('%J\n', { ok: true, summary: inspectConfigObj(cfg) });
 	} catch (e) {
 		printf('%J\n', { ok: false, error: 'Invalid JSON: ' + e });

@@ -106,7 +106,7 @@ return {
 					core_tag: getMainOpt(cursor, 'core_version', ''),
 					core_channel: getMainOpt(cursor, 'core_channel', 'stable'),
 					cdn_enabled: getMainOpt(cursor, 'cdn_enabled', '1') == '1',
-					cdn_url: getMainOpt(cursor, 'cdn_url', 'https://gh-proxy.com/'),
+					cdn_url: getMainOpt(cursor, 'cdn_url', 'https://ghfast.top/'),
 					cdn_fallback: getMainOpt(cursor, 'cdn_fallback', '1') == '1',
 					arch: arch,
 					free_kb: freeKb,
@@ -212,9 +212,9 @@ return {
 		test_cdn: {
 			args: { url: '' },
 			call: function(req) {
-				let u = req.args.url || '';
+				let u = trim(req.args.url || '');
 				if (u != '' && !match(u, /^https?:\/\/[^\s'"]+$/)) {
-					return { ok: false, error: 'Invalid CDN URL format' };
+					u = '';
 				}
 				let res = runCmd('/usr/libexec/wrtbox/core-manager.sh test_cdn ' + shellQuote(u) + ' 2>/dev/null');
 				try {

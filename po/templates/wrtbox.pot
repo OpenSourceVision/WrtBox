@@ -198,3 +198,51 @@ msgstr ""
 
 msgid "Clear"
 msgstr ""
+
+msgid "Panel"
+msgstr ""
+
+msgid "Starting..."
+msgstr ""
+
+msgid "Stopping..."
+msgstr ""
+
+msgid "Restarting..."
+msgstr ""
+
+msgid "Service started."
+msgstr ""
+
+msgid "Service stopped."
+msgstr ""
+
+msgid "Service restarted."
+msgstr ""
+
+msgid "Done."
+msgstr ""
+
+msgid "RPC error: %s"
+msgstr ""
+
+msgid "Service is stopped. Start the service before opening the panel."
+msgstr ""
+
+msgid "Auto-filled from clash_api. You can also edit the URL manually."
+msgstr ""
+
+msgid "clash_api not detected in active profile; enter panel URL manually."
+msgstr ""
+
+msgid "Please enter a valid http:// or https:// panel URL."
+msgstr ""
+
+msgid "Testing all CDNs..."
+msgstr ""
+
+msgid "Fastest: %s (%d ms, %d/%d available)"
+msgstr ""
+
+msgid "All CDN nodes failed or timed out"
+msgstr ""

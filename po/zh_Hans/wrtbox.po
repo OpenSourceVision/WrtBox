@@ -293,3 +293,51 @@ msgstr "清空"
 
 msgid "No log entries available."
 msgstr "暂无日志。"
+
+msgid "Panel"
+msgstr "面板"
+
+msgid "Starting..."
+msgstr "启动中..."
+
+msgid "Stopping..."
+msgstr "停止中..."
+
+msgid "Restarting..."
+msgstr "重启中..."
+
+msgid "Service started."
+msgstr "服务已启动。"
+
+msgid "Service stopped."
+msgstr "服务已停止。"
+
+msgid "Service restarted."
+msgstr "服务已重启。"
+
+msgid "Done."
+msgstr "完成。"
+
+msgid "RPC error: %s"
+msgstr "通信错误：%s"
+
+msgid "Service is stopped. Start the service before opening the panel."
+msgstr "服务未运行，请先启动服务后再打开面板。"
+
+msgid "Auto-filled from clash_api. You can also edit the URL manually."
+msgstr "已自动读取配置中的 Clash API 地址与密钥，也可手动修改。"
+
+msgid "clash_api not detected in active profile; enter panel URL manually."
+msgstr "当前配置未检测到 clash_api，可手动输入面板地址。"
+
+msgid "Please enter a valid http:// or https:// panel URL."
+msgstr "请输入有效的 http:// 或 https:// 面板地址。"
+
+msgid "Testing all CDNs..."
+msgstr "正在自动测试所有 CDN..."
+
+msgid "Fastest: %s (%d ms, %d/%d available)"
+msgstr "最快节点：%s (%d ms，共 %d/%d 个可用)"
+
+msgid "All CDN nodes failed or timed out"
+msgstr "所有 CDN 节点均连接失败或超时"
