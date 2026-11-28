@@ -1,6 +1,7 @@
 <div align="center">
 
-# WRTBox (`luci-app-wrtbox`)
+# WRTBox
+ `luci-app-wrtbox`
 
 **专为 OpenWrt 25+ 打造的 sing-box 社区版网页管理插件**
 
@@ -22,9 +23,9 @@
   内核默认放在 `/usr/libexec/wrtbox/sing-box`
 - **版本切换**  
   一键从社区版仓库拉取最新 **正式版** 或 **测试版** 内核，自动识别路由器 CPU 架构（含 x86 指令集检测）。
-- **GitHub 下载 CDN 加速**  
+- **CDN 加速**  
   内置常用加速节点，也支持填写你自己的加速域名，并支持失败自动回退直连。配置里的规则集链接也能顺便加速。
-- **纯 sing-box JSON 配置与订阅**  
+- **配置订阅**  
   支持直接上传 JSON 文件、网页在线修改、添加远程 sing-box JSON 订阅链接并定时自动更新。
 - **改配置不断网（安全热重载）**  
   每次切换或更新配置前，都会先用内核自动检查语法；检查不通过会自动保留旧配置，不用担心改错配置导致路由器失联。
@@ -60,7 +61,3 @@ apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 
 本项目已配置 GitHub Actions 手动编译工作流（不会在每次提交时自动运行）：
 
-1. 进入仓库顶部的 **Actions** 页面；
-2. 在左侧选择 **Build OpenWrt 25+ APK**；
-3. 点击右侧 **Run workflow**（可留空版本号自动匹配最新 OpenWrt 25.12.x，也可按需勾选顺便发布 Release）；
-4. 等待编译完成后，在任务详情页底部下载 `.apk` 产物即可。
