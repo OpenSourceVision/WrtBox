@@ -20,10 +20,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: wrtbox-apk-build
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     name: Build luci-app-wrtbox (OpenWrt 25+ apk)
     runs-on: ubuntu-latest
+
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: file_macro,time_macros
 
     steps:
       - name: Checkout repository
@@ -32,10 +41,10 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
             gettext git libncurses-dev libssl-dev python3 python3-setuptools \
-            rsync swig unzip zlib1g-dev file wget curl zstd xz-utils
+            rsync swig unzip zlib1g-dev file wget curl zstd xz-utils ccache
 
       - name: Resolve OpenWrt 25.12+ SDK URL
         id: sdk
@@ -44,38 +53,75 @@ jobs:
           if [ -n "$REQ_VER" ]; then
             VER="$REQ_VER"
           else
-            VER="$(curl -fsSL https://downloads.openwrt.org/releases/ | grep -oE 'href="25\.[0-9]+\.[0-9]+/"' | sed 's/href="//;s/\/"//g' | sort -V | tail -n 1)"
+            VER="$(curl -fsSL https://downloads.openwrt.org/releases/ |
+              grep -oE 'href="25\.[0-9]+\.[0-9]+/"' |
+              sed 's/href="//;s/\/"//g' |
+              sort -V |
+              tail -n 1)"
           fi
+
           if [ -z "$VER" ]; then
             echo "ERROR: Could not resolve an OpenWrt 25.x release version"
             exit 1
           fi
+
           DIR_URL="https://downloads.openwrt.org/releases/${VER}/targets/x86/64/"
-          SDK_FILE="$(curl -fsSL "$DIR_URL" | grep -oE 'openwrt-sdk-[^"]+\.Linux-x86_64\.tar\.(zst|xz)' | head -n 1)"
+          SDK_FILE="$(curl -fsSL "$DIR_URL" |
+            grep -oE 'openwrt-sdk-[^"]+\.Linux-x86_64\.tar\.(zst|xz)' |
+            head -n 1)"
+
           if [ -z "$SDK_FILE" ]; then
             echo "ERROR: Could not find SDK archive at $DIR_URL"
             exit 1
           fi
+
           echo "Resolved OpenWrt SDK: ${VER} -> ${SDK_FILE}"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "url=${DIR_URL}${SDK_FILE}" >> "$GITHUB_OUTPUT"
-          echo "file=${SDK_FILE}" >> "$GITHUB_OUTPUT"
+          echo "file=$SDK_FILE" >> "$GITHUB_OUTPUT"
 
-      - name: Download and extract OpenWrt SDK (${{ steps.sdk.outputs.version }})
+      - name: Restore SDK and build caches
+        id: caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            sdk
+            .ccache
+          key: wrtbox-sdk-${{ steps.sdk.outputs.version }}-${{ runner.os }}-${{ hashFiles('Makefile', 'htdocs/**', 'root/**', 'po/**') }}
+          restore-keys: |
+            wrtbox-sdk-${{ steps.sdk.outputs.version }}-${{ runner.os }}-
+
+      - name: Download OpenWrt SDK
+        if: steps.caches.outputs.cache-hit != 'true'
         run: |
           curl -fSL "${{ steps.sdk.outputs.url }}" -o "${{ steps.sdk.outputs.file }}"
+
+      - name: Extract OpenWrt SDK
+        if: steps.caches.outputs.cache-hit != 'true'
+        run: |
           mkdir -p sdk
           tar -xf "${{ steps.sdk.outputs.file }}" -C sdk --strip-components=1
           rm -f "${{ steps.sdk.outputs.file }}"
 
-      - name: Update feeds and inject package
+      - name: Prepare SDK and inject package
         run: |
           cd sdk
-          ./scripts/feeds update base packages luci
-          ./scripts/feeds install -a -p luci
-          ./scripts/feeds install rpcd rpcd-mod-ucode ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci curl ca-bundle
+
+          if [ ! -f scripts/feeds ]; then
+            echo "ERROR: Cached SDK is incomplete"
+            exit 1
+          fi
+
+          if [ ! -d feeds/luci ]; then
+            ./scripts/feeds update base packages luci
+            ./scripts/feeds install -a -p luci
+            ./scripts/feeds install rpcd rpcd-mod-ucode ucode \
+              ucode-mod-fs ucode-mod-ubus ucode-mod-uci curl ca-bundle
+          fi
+
           mkdir -p package/luci-app-wrtbox
-          rsync -av \
+
+          rsync -a --delete \
             --exclude='.git' \
             --exclude='.github' \
             --exclude='.aistudio' \
@@ -86,38 +132,51 @@ jobs:
             --exclude='bun.lock' \
             --exclude='node_modules' \
             ../ package/luci-app-wrtbox/
-          chmod 0755 package/luci-app-wrtbox/root/etc/init.d/wrtbox \
+
+          chmod 0755 \
+            package/luci-app-wrtbox/root/etc/init.d/wrtbox \
             package/luci-app-wrtbox/root/etc/uci-defaults/99-wrtbox \
             package/luci-app-wrtbox/root/etc/hotplug.d/iface/99-wrtbox \
             package/luci-app-wrtbox/root/etc/hotplug.d/firewall/99-wrtbox \
             package/luci-app-wrtbox/root/usr/libexec/wrtbox/*
-          rm -rf tmp
 
       - name: Configure and compile luci-app-wrtbox APK
         run: |
           cd sdk
+
+          ccache --zero-stats >/dev/null 2>&1 || true
+          export CCACHE_DIR="${{ env.CCACHE_DIR }}"
+          export CC="ccache gcc"
+          export CXX="ccache g++"
+
           echo "CONFIG_PACKAGE_luci-app-wrtbox=m" >> .config
           echo "CONFIG_PACKAGE_luci-i18n-wrtbox-zh-cn=m" >> .config
+
           make defconfig
-          grep -E 'luci-app-wrtbox|luci-i18n-wrtbox' .config || true
-          make package/feeds/luci/luci-base/host/compile V=s
-          make package/luci-app-wrtbox/compile V=s
+          make -j"$(nproc)" package/feeds/luci/luci-base/host/compile V=s
+          make -j"$(nproc)" package/luci-app-wrtbox/compile V=s
+
+          ccache --show-stats || true
 
       - name: Collect APK artifacts
         id: pkg
         run: |
           mkdir -p out
-          APK_FILES="$(find sdk/bin -type f -name '*wrtbox*.apk')"
-          if [ -z "$APK_FILES" ]; then
+          find sdk/bin -type f -name '*wrtbox*.apk' -exec cp -v {} out/ \;
+
+          if ! find out -maxdepth 1 -type f -name '*.apk' | grep -q .; then
             echo "ERROR: No .apk package generated!"
-            find sdk/bin -maxdepth 6
+            find sdk/bin -maxdepth 6 -type f | grep -E 'wrtbox|\.apk$' || true
             exit 1
           fi
-          cp -v $APK_FILES out/
+
           (cd out && sha256sum *.apk > sha256sums.txt)
           ls -lh out/
 
-          PKG_VER="$(grep -E '^PKG_VERSION:=' Makefile | cut -d= -f2 | tr -d '[:space:]')"
+          PKG_VER="$(grep -E '^PKG_VERSION:=' Makefile |
+            cut -d= -f2 |
+            tr -d '[:space:]')"
+
           REQ_TAG="${{ inputs.release_tag }}"
           if [ -n "$REQ_TAG" ]; then
             TAG="$REQ_TAG"
@@ -126,11 +185,11 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          MAIN_APK="$(find out -maxdepth 1 -type f -name 'luci-app-wrtbox*.apk' -exec basename {} \; | head -n 1)"
-          ZH_APK="$(find out -maxdepth 1 -type f -name 'luci-i18n-wrtbox*zh*.apk' -exec basename {} \; | head -n 1)"
+          MAIN_APK="$(find out -maxdepth 1 -type f \
+            -name 'luci-app-wrtbox*.apk' -exec basename {} \; | head -n 1)"
 
-          TMP_ARGS="/tmp/${MAIN_APK}"
-          [ -n "$ZH_APK" ] && TMP_ARGS="${TMP_ARGS} /tmp/${ZH_APK}"
+          ZH_APK="$(find out -maxdepth 1 -type f \
+            -name 'luci-i18n-wrtbox*zh*.apk' -exec basename {} \; | head -n 1)"
 
           {
             echo "## 安装命令（OpenWrt 25.x+ 全架构通用）"
@@ -139,16 +198,8 @@ jobs:
             echo ""
             echo "**同时安装主程序 + 中文语言包：**"
             echo '```sh'
-            echo "apk add --allow-untrusted ${TMP_ARGS}"
-            echo '```'
-            echo ""
-            echo "**单独安装：**"
-            echo '```sh'
-            echo "# 主程序"
             echo "apk add --allow-untrusted /tmp/${MAIN_APK}"
             if [ -n "$ZH_APK" ]; then
-              echo ""
-              echo "# 简体中文语言包"
               echo "apk add --allow-untrusted /tmp/${ZH_APK}"
             fi
             echo '```'
