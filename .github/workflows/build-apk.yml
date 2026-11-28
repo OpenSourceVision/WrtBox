@@ -80,6 +80,9 @@ jobs:
             --exclude='.github' \
             --exclude='sdk' \
             --exclude='out' \
+            --exclude='package.json' \
+            --exclude='bun.lock' \
+            --exclude='node_modules' \
             ../ package/luci-app-wrtbox/
           chmod 0755 package/luci-app-wrtbox/root/etc/init.d/wrtbox \
             package/luci-app-wrtbox/root/etc/uci-defaults/99-wrtbox \

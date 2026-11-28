@@ -21,6 +21,7 @@
 				"luci.wrtbox": [
 					"service_action",
 					"install_core",
+					"uninstall_core",
 					"save_cdn",
 					"save_profile",
 					"delete_profile",

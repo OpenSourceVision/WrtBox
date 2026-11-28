@@ -34,6 +34,12 @@ msgstr ""
 msgid "Outbounds / Rules"
 msgstr ""
 
+msgid "Arch"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
 msgid "Running (PID: %s, RAM: %s)"
 msgstr ""
 
@@ -61,60 +67,6 @@ msgstr ""
 msgid "Open Panel"
 msgstr ""
 
-msgid "Core Management"
-msgstr ""
-
-msgid "Channel"
-msgstr ""
-
-msgid "Stable"
-msgstr ""
-
-msgid "Testing"
-msgstr ""
-
-msgid "Check"
-msgstr ""
-
-msgid "Install Core"
-msgstr ""
-
-msgid "Update Core"
-msgstr ""
-
-msgid "Install (%s)"
-msgstr ""
-
-msgid "CDN Acceleration"
-msgstr ""
-
-msgid "Direct (No CDN)"
-msgstr ""
-
-msgid "Custom"
-msgstr ""
-
-msgid "Test"
-msgstr ""
-
-msgid "Direct fallback"
-msgstr ""
-
-msgid "Version Info"
-msgstr ""
-
-msgid "Click \"Check\" to query the latest release."
-msgstr ""
-
-msgid "Checking..."
-msgstr ""
-
-msgid "Latest: "
-msgstr ""
-
-msgid "WrtBox Settings"
-msgstr ""
-
 msgid "Runtime Settings"
 msgstr ""
 
@@ -130,19 +82,43 @@ msgstr ""
 msgid "Auto-Allow TUN Interface (fw4)"
 msgstr ""
 
-msgid "Inject Clash API if Missing"
-msgstr ""
-
-msgid "Clash API Port"
-msgstr ""
-
-msgid "Clash API Secret"
-msgstr ""
-
 msgid "Core Binary Path"
 msgstr ""
 
 msgid "Release Channel"
+msgstr ""
+
+msgid "CDN Acceleration"
+msgstr ""
+
+msgid "CDN Prefix URL"
+msgstr ""
+
+msgid "Direct fallback"
+msgstr ""
+
+msgid "Core Management"
+msgstr ""
+
+msgid "Check"
+msgstr ""
+
+msgid "Install Core"
+msgstr ""
+
+msgid "Update Core"
+msgstr ""
+
+msgid "Uninstall Core"
+msgstr ""
+
+msgid "Confirm Uninstall"
+msgstr ""
+
+msgid "Core uninstalled."
+msgstr ""
+
+msgid "Test CDN"
 msgstr ""
 
 msgid "Auto-Update Core"
@@ -194,6 +170,9 @@ msgid "Edit"
 msgstr ""
 
 msgid "Delete"
+msgstr ""
+
+msgid "Confirm Delete"
 msgstr ""
 
 msgid "Local"

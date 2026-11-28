@@ -2,7 +2,6 @@
 'require view';
 'require rpc';
 'require poll';
-'require ui';
 
 var callGetLogs = rpc.declare({
 	object: 'luci.wrtbox',
@@ -18,42 +17,47 @@ var callClearLogs = rpc.declare({
 
 return view.extend({
 	currentType: 'service',
+	logBoxEl: null,
 
 	load: function() {
 		return callGetLogs(this.currentType);
 	},
 
 	refreshLogs: function() {
-		var pre = document.getElementById('wrtbox-log-viewer');
-		if (!pre) return Promise.resolve();
+		var self = this;
+		if (!this.logBoxEl) return Promise.resolve();
 		return callGetLogs(this.currentType).then(function(res) {
 			var txt = (res && res.content) ? res.content : _('No log entries available.');
-			pre.textContent = txt;
-			pre.scrollTop = pre.scrollHeight;
+			self.logBoxEl.textContent = txt;
+			self.logBoxEl.scrollTop = self.logBoxEl.scrollHeight;
 		});
 	},
 
 	render: function(initial) {
 		var self = this;
 
-		var logBox = E('pre', {
+		this.logBoxEl = E('pre', {
 			'id': 'wrtbox-log-viewer',
 			'style': 'background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:4px;height:480px;overflow:auto;font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;'
 		}, (initial && initial.content) ? initial.content : _('No log entries available.'));
 
 		var clearBtn = E('button', {
+			'type': 'button',
 			'id': 'wrtbox-clear-log-btn',
 			'class': 'cbi-button cbi-button-negative',
 			'style': 'display:none;',
 			'click': function() {
 				callClearLogs('tasks').then(function() {
-					ui.addNotification(null, E('p', _('Log cleared.')), 'info');
 					self.refreshLogs();
 				});
 			}
 		}, _('Clear'));
 
-		var viewNode = E('div', { 'class': 'cbi-map' }, [
+		poll.add(function() {
+			return self.refreshLogs();
+		}, 4);
+
+		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('Logs')),
 			E('div', { 'style': 'margin-bottom:10px;display:flex;gap:8px;align-items:center;' }, [
 				E('select', {
@@ -68,19 +72,14 @@ return view.extend({
 					E('option', { 'value': 'tasks' }, _('Task Log'))
 				]),
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-action',
 					'click': function() { self.refreshLogs(); }
 				}, _('Refresh')),
 				clearBtn
 			]),
-			logBox
+			this.logBoxEl
 		]);
-
-		poll.add(function() {
-			return self.refreshLogs();
-		}, 4);
-
-		return viewNode;
 	},
 
 	handleSaveApply: null,

@@ -75,74 +75,11 @@ msgstr "当前配置未启用 clash_api"
 msgid "Service is not running"
 msgstr "服务未运行"
 
-msgid "Core Management"
-msgstr "内核管理"
+msgid "Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access"
+msgstr "提示：当前 external_controller 为 127.0.0.1，局域网访问请改为 0.0.0.0"
 
-msgid "Channel"
-msgstr "频道"
-
-msgid "Stable"
-msgstr "正式版"
-
-msgid "Testing"
-msgstr "测试版"
-
-msgid "Check"
-msgstr "检查更新"
-
-msgid "Install Core"
-msgstr "安装内核"
-
-msgid "Update Core"
-msgstr "更新内核"
-
-msgid "Install (%s)"
-msgstr "安装 (%s)"
-
-msgid "CDN Acceleration"
-msgstr "CDN 加速"
-
-msgid "Direct (No CDN)"
-msgstr "直连 GitHub"
-
-msgid "Custom"
-msgstr "自定义"
-
-msgid "Test"
-msgstr "测试"
-
-msgid "Testing..."
-msgstr "测试中..."
-
-msgid "Direct mode selected."
-msgstr "当前为直连模式。"
-
-msgid "OK (HTTP %d, %d ms)"
-msgstr "正常 (HTTP %d, %d ms)"
-
-msgid "Failed"
-msgstr "失败"
-
-msgid "Direct fallback"
-msgstr "失败回退直连"
-
-msgid "Version Info"
-msgstr "版本信息"
-
-msgid "Click \"Check\" to query the latest release."
-msgstr "点击“检查更新”查询最新版本。"
-
-msgid "Checking..."
-msgstr "查询中..."
-
-msgid "Latest: "
-msgstr "最新版本："
-
-msgid "Check failed: %s"
-msgstr "检查失败：%s"
-
-msgid "WrtBox Settings"
-msgstr "WrtBox 设置"
+msgid "Action \"%s\" failed: %s"
+msgstr "操作“%s”失败：%s"
 
 msgid "Runtime Settings"
 msgstr "运行配置"
@@ -162,18 +99,6 @@ msgstr "自动放行 TUN 接口 (fw4)"
 msgid "Automatically add nftables accept rules (inet wrtbox_tun) when the active configuration uses a tun inbound."
 msgstr "当配置包含 tun 入站时，自动在独立 nftables 表（inet wrtbox_tun）中放行转发流量。"
 
-msgid "Inject Clash API if Missing"
-msgstr "自动补全 Clash API"
-
-msgid "Inject experimental.clash_api automatically when absent from the active JSON configuration."
-msgstr "当配置未定义 experimental.clash_api 时自动注入本地控制端。"
-
-msgid "Clash API Port"
-msgstr "面板端口"
-
-msgid "Clash API Secret"
-msgstr "面板密钥"
-
 msgid "Core Binary Path"
 msgstr "内核路径"
 
@@ -190,7 +115,79 @@ msgid "External"
 msgstr "外置存储"
 
 msgid "Release Channel"
-msgstr "默认频道"
+msgstr "更新频道"
+
+msgid "Stable"
+msgstr "正式版"
+
+msgid "Testing"
+msgstr "测试版"
+
+msgid "CDN Acceleration"
+msgstr "CDN 加速"
+
+msgid "Accelerate GitHub downloads for core binary installation and updates."
+msgstr "仅用于加速社区版内核下载与更新。"
+
+msgid "CDN Prefix URL"
+msgstr "CDN 加速地址"
+
+msgid "Direct fallback"
+msgstr "失败回退直连"
+
+msgid "Core Management"
+msgstr "内核管理"
+
+msgid "Check"
+msgstr "检查更新"
+
+msgid "Install Core"
+msgstr "安装内核"
+
+msgid "Update Core"
+msgstr "更新内核"
+
+msgid "Uninstall Core"
+msgstr "卸载内核"
+
+msgid "Confirm Uninstall"
+msgstr "确认卸载"
+
+msgid "Core uninstalled."
+msgstr "内核已卸载。"
+
+msgid "Install (%s)"
+msgstr "安装 (%s)"
+
+msgid "Test CDN"
+msgstr "测试 CDN"
+
+msgid "Testing..."
+msgstr "测试中..."
+
+msgid "OK (HTTP %d, %d ms)"
+msgstr "正常 (HTTP %d, %d ms)"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Checking..."
+msgstr "查询中..."
+
+msgid "Latest: "
+msgstr "最新版本："
+
+msgid "Check failed: %s"
+msgstr "检查失败：%s"
+
+msgid "Failed: %s"
+msgstr "失败：%s"
+
+msgid "Current: %s (%s)"
+msgstr "当前版本：%s (%s)"
+
+msgid "Core binary not installed yet (%s)."
+msgstr "尚未安装内核 (%s)。"
 
 msgid "Auto-Update Core"
 msgstr "定时更新内核"
@@ -246,6 +243,9 @@ msgstr "编辑"
 msgid "Delete"
 msgstr "删除"
 
+msgid "Confirm Delete"
+msgstr "确认删除"
+
 msgid "Local"
 msgstr "本地"
 
@@ -290,9 +290,6 @@ msgstr "刷新"
 
 msgid "Clear"
 msgstr "清空"
-
-msgid "Log cleared."
-msgstr "日志已清空。"
 
 msgid "No log entries available."
 msgstr "暂无日志。"

@@ -88,10 +88,13 @@ function inspectConfigObj(cfg) {
 	if (type(cfg.experimental) == 'object' && type(cfg.experimental.clash_api) == 'object') {
 		let ca = cfg.experimental.clash_api;
 		if (type(ca.external_controller) == 'string' && ca.external_controller != '') {
-			let m = match(ca.external_controller, /^(.*):(\d+)$/);
+			let ec = trim(ca.external_controller);
+			let m = match(ec, /^(.*):(\d+)$/);
 			if (m) {
 				clashHost = trim(m[1]);
 				clashPort = int(m[2]);
+			} else if (match(ec, /^\d+$/)) {
+				clashPort = int(ec);
 			}
 		}
 		if (type(ca.secret) == 'string') clashSecret = ca.secret;
@@ -110,26 +113,6 @@ function inspectConfigObj(cfg) {
 	};
 }
 
-function transformConfig(cfg, cursor) {
-	let autoClash = getMainOption(cursor, 'auto_clash_api', '0');
-	let clashPort = int(getMainOption(cursor, 'clash_api_port', '9090'));
-	let clashSecret = getMainOption(cursor, 'clash_api_secret', '');
-
-	if (autoClash == '1') {
-		if (type(cfg.experimental) != 'object') cfg.experimental = {};
-		if (type(cfg.experimental.clash_api) != 'object') {
-			cfg.experimental.clash_api = {
-				external_controller: sprintf('0.0.0.0:%d', clashPort > 0 ? clashPort : 9090)
-			};
-			if (clashSecret != '') {
-				cfg.experimental.clash_api.secret = clashSecret;
-			}
-		}
-	}
-
-	return cfg;
-}
-
 function checkWithCore(corePath, filePath) {
 	let st = fs.stat(corePath);
 	if (!st) {
@@ -143,13 +126,6 @@ function checkWithCore(corePath, filePath) {
 		return { ok: true, skipped_core_check: false };
 	}
 	return { ok: false, error: out != '' ? out : 'sing-box check failed' };
-}
-
-function isServiceRunning() {
-	let p = fs.popen('ubus -S call service list \'{"name":"wrtbox"}\' 2>/dev/null', 'r');
-	let out = p ? p.read('all') : '';
-	if (p) p.close();
-	return index(out, '"running":true') >= 0;
 }
 
 function prepareProfile(id) {
@@ -172,7 +148,6 @@ function prepareProfile(id) {
 		return { ok: false, error: 'Configuration root must be a JSON object' };
 	}
 
-	cfg = transformConfig(cfg, cursor);
 	let summary = inspectConfigObj(cfg);
 
 	let candidate = '/tmp/wrtbox_candidate.json';
@@ -250,8 +225,7 @@ function fetchSubscription(id) {
 
 	let corePath = getMainOption(cursor, 'core_path', '/usr/libexec/wrtbox/sing-box');
 	let tmpCheck = sprintf('/tmp/wrtbox_sub_chk_%s.json', id);
-	let transformed = transformConfig(json(raw), cursor);
-	fs.writefile(tmpCheck, sprintf('%.2J\n', transformed));
+	fs.writefile(tmpCheck, raw);
 	let chk = checkWithCore(corePath, tmpCheck);
 	fs.unlink(tmpCheck);
 

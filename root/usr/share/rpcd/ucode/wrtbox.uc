@@ -82,7 +82,13 @@ return {
 
 				let activeId = getMainOpt(cursor, 'active_profile', '');
 				let activeName = activeId != '' ? (cursor.get('wrtbox', activeId, 'name') || activeId) : '';
-				let activeSummary = fs.stat(ACTIVE_CONF) ? inspectJsonFile(ACTIVE_CONF) : null;
+				let activeSummary = null;
+				if (fs.stat(ACTIVE_CONF)) {
+					activeSummary = inspectJsonFile(ACTIVE_CONF);
+				} else if (activeId != '' && validId(activeId)) {
+					let pf = sprintf('%s/%s.json', PROFILES_DIR, activeId);
+					if (fs.stat(pf)) activeSummary = inspectJsonFile(pf);
+				}
 
 				// Check free space on core parent dir
 				let dirCmd = 'df -k ' + shellQuote(replace(corePath, /\/[^\/]+$/, '') || '/') + ' 2>/dev/null | awk \'NR==2{print $4}\'';
@@ -170,6 +176,17 @@ return {
 				let cmd = '/usr/libexec/wrtbox/core-manager.sh install ' + shellQuote(ch) + ' ' + shellQuote(tag) + ' >/dev/null 2>&1 &';
 				system(['/bin/sh', '-c', cmd]);
 				return { ok: true, started: true };
+			}
+		},
+
+		uninstall_core: {
+			call: function() {
+				let res = runCmd('/usr/libexec/wrtbox/core-manager.sh uninstall 2>/dev/null');
+				try {
+					return json(res.out);
+				} catch (e) {
+					return { ok: false, error: res.out || 'Uninstall failed' };
+				}
 			}
 		},
 

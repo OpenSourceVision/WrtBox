@@ -45,8 +45,24 @@ function formatSize(bytes) {
 }
 
 return view.extend({
+	tbodyEl: null,
+	statusMsgEl: null,
+	pendingDeleteId: null,
+
 	load: function() {
 		return callListProfiles();
+	},
+
+	setStatusMsg: function(text, isError) {
+		if (!this.statusMsgEl) return;
+		if (!text) {
+			this.statusMsgEl.style.display = 'none';
+			this.statusMsgEl.textContent = '';
+			return;
+		}
+		this.statusMsgEl.style.display = 'block';
+		this.statusMsgEl.style.color = isError ? '#c0392b' : '#27ae60';
+		this.statusMsgEl.textContent = text;
 	},
 
 	reloadList: function() {
@@ -66,7 +82,7 @@ return view.extend({
 		var nameInput = E('input', {
 			'type': 'text',
 			'class': 'cbi-input-text',
-			'style': 'width:100%;',
+			'style': 'width:100%;max-width:100%;box-sizing:border-box;',
 			'placeholder': _('Profile Name'),
 			'value': existing ? existing.name : ''
 		});
@@ -74,20 +90,21 @@ return view.extend({
 		var urlInput = E('input', {
 			'type': 'text',
 			'class': 'cbi-input-text',
-			'style': 'width:100%;',
+			'style': 'width:100%;max-width:100%;box-sizing:border-box;',
 			'placeholder': 'https://example.com/sing-box.json',
 			'value': existing ? (existing.url || '') : ''
 		});
 
 		var textArea = E('textarea', {
 			'class': 'cbi-input-textarea',
-			'style': 'width:100%;height:320px;font-family:monospace;font-size:12px;',
+			'style': 'width:100%;max-width:100%;box-sizing:border-box;height:300px;font-family:monospace;font-size:12px;',
 			'placeholder': '{\n  "inbounds": [...],\n  "outbounds": [...]\n}'
 		});
 
 		var fileInput = E('input', {
 			'type': 'file',
 			'accept': '.json,application/json',
+			'style': 'width:100%;box-sizing:border-box;',
 			'change': function(ev) {
 				var file = ev.target.files && ev.target.files[0];
 				if (!file) return;
@@ -102,37 +119,46 @@ return view.extend({
 			}
 		});
 
+		var modalMsg = E('div', { 'style': 'display:none;margin-top:8px;font-size:12px;color:#c0392b;' });
+
+		function showModalError(msg) {
+			modalMsg.style.display = 'block';
+			modalMsg.textContent = msg;
+		}
+
 		var body = [
-			E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Name')),
-				E('div', { 'class': 'cbi-value-field' }, nameInput)
+			E('div', { 'style': 'margin-bottom:12px;' }, [
+				E('label', { 'style': 'display:block;font-weight:bold;margin-bottom:4px;' }, _('Name')),
+				nameInput
 			])
 		];
 
 		if (isSub) {
-			body.push(E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Subscription URL')),
-				E('div', { 'class': 'cbi-value-field' }, urlInput)
+			body.push(E('div', { 'style': 'margin-bottom:12px;' }, [
+				E('label', { 'style': 'display:block;font-weight:bold;margin-bottom:4px;' }, _('Subscription URL')),
+				urlInput
 			]));
 		} else {
-			body.push(E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Upload JSON')),
-				E('div', { 'class': 'cbi-value-field' }, fileInput)
+			body.push(E('div', { 'style': 'margin-bottom:12px;' }, [
+				E('label', { 'style': 'display:block;font-weight:bold;margin-bottom:4px;' }, _('Upload JSON')),
+				fileInput
 			]));
 		}
 
 		if (!isSub || existing) {
-			body.push(E('div', { 'style': 'margin-top:10px;' }, [
+			body.push(E('div', { 'style': 'margin-bottom:10px;' }, [
 				E('div', { 'style': 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' }, [
-					E('strong', {}, _('JSON Content')),
+					E('label', { 'style': 'font-weight:bold;' }, _('JSON Content')),
 					E('button', {
+						'type': 'button',
 						'class': 'cbi-button cbi-button-action',
 						'click': function() {
+							modalMsg.style.display = 'none';
 							try {
 								var parsed = JSON.parse(textArea.value);
 								textArea.value = JSON.stringify(parsed, null, 2);
 							} catch (err) {
-								ui.addNotification(null, E('p', _('Invalid JSON: %s').format(err.message)), 'warning');
+								showModalError(_('Invalid JSON: %s').format(err.message));
 							}
 						}
 					}, _('Format JSON'))
@@ -141,68 +167,82 @@ return view.extend({
 			]));
 		}
 
+		body.push(modalMsg);
+
 		if (existing && existing.exists) {
 			callGetProfileContent(existing.id).then(function(res) {
 				if (res && res.ok) textArea.value = res.content || '';
 			});
 		}
 
-		body.push(E('div', { 'class': 'right', 'style': 'margin-top:12px;' }, [
+		var saveBtn = E('button', {
+			'type': 'button',
+			'class': 'cbi-button cbi-button-positive',
+			'click': function() {
+				modalMsg.style.display = 'none';
+				var name = (nameInput.value || '').trim();
+				var url = isSub ? (urlInput.value || '').trim() : '';
+				var content = textArea.value || '';
+
+				if (!name) {
+					showModalError(_('Please enter a profile name.'));
+					return;
+				}
+				if (isSub && !/^https?:\/\//.test(url)) {
+					showModalError(_('Subscription URL must start with http:// or https://'));
+					return;
+				}
+				if (!isSub && !content.trim()) {
+					showModalError(_('Please upload or enter sing-box JSON content.'));
+					return;
+				}
+				if (content.trim()) {
+					try {
+						JSON.parse(content);
+					} catch (err) {
+						showModalError(_('Invalid JSON syntax: %s').format(err.message));
+						return;
+					}
+				}
+
+				saveBtn.disabled = true;
+				var id = existing ? existing.id : '';
+				callSaveProfile(id, name, mode, url, content).then(function(res) {
+					if (!res || !res.ok) {
+						saveBtn.disabled = false;
+						showModalError(_('Save failed: %s').format((res && res.error) || 'unknown'));
+						return;
+					}
+					if (isSub && !existing) {
+						self.setStatusMsg(_('Fetching "%s"...').format(name), false);
+						ui.hideModal();
+						callUpdateSubscription(res.id).then(function(fres) {
+							if (fres && fres.ok) {
+								self.setStatusMsg('', false);
+							} else {
+								self.setStatusMsg(_('Fetch failed: %s').format((fres && fres.error) || 'unknown'), true);
+							}
+							self.reloadList();
+						});
+					} else {
+						ui.hideModal();
+						self.setStatusMsg('', false);
+						self.reloadList();
+					}
+				}).catch(function(err) {
+					saveBtn.disabled = false;
+					showModalError(err.message || String(err));
+				});
+			}
+		}, isSub && !existing ? _('Save & Fetch') : _('Save'));
+
+		body.push(E('div', { 'style': 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;' }, [
 			E('button', {
+				'type': 'button',
 				'class': 'cbi-button',
 				'click': ui.hideModal
 			}, _('Cancel')),
-			' ',
-			E('button', {
-				'class': 'cbi-button cbi-button-positive',
-				'click': function() {
-					var name = (nameInput.value || '').trim();
-					var url = isSub ? (urlInput.value || '').trim() : '';
-					var content = textArea.value || '';
-
-					if (!name) {
-						ui.addNotification(null, E('p', _('Please enter a profile name.')), 'warning');
-						return;
-					}
-					if (!isSub && !content.trim()) {
-						ui.addNotification(null, E('p', _('Please upload or enter sing-box JSON content.')), 'warning');
-						return;
-					}
-					if (content.trim()) {
-						try {
-							JSON.parse(content);
-						} catch (err) {
-							ui.addNotification(null, E('p', _('Invalid JSON syntax: %s').format(err.message)), 'danger');
-							return;
-						}
-					}
-
-					var id = existing ? existing.id : '';
-					callSaveProfile(id, name, mode, url, content).then(function(res) {
-						if (!res || !res.ok) {
-							ui.addNotification(null, E('p', _('Save failed: %s').format((res && res.error) || 'unknown')), 'danger');
-							return;
-						}
-						ui.hideModal();
-						if (isSub && !existing) {
-							ui.addNotification(null, E('p', _('Fetching "%s"...').format(name)), 'info');
-							callUpdateSubscription(res.id).then(function(fres) {
-								if (fres && fres.ok) {
-									ui.addNotification(null, E('p', _('Subscription "%s" updated.').format(name)), 'info');
-								} else {
-									ui.addNotification(null, E('p', _('Fetch failed: %s').format((fres && fres.error) || 'unknown')), 'danger');
-								}
-								self.reloadList();
-							});
-						} else {
-							ui.addNotification(null, E('p', res.reloaded
-								? _('Saved and hot-reloaded.')
-								: _('Saved.')), 'info');
-							self.reloadList();
-						}
-					});
-				}
-			}, isSub && !existing ? _('Save & Fetch') : _('Save'))
+			saveBtn
 		]));
 
 		ui.showModal(title, body);
@@ -210,50 +250,56 @@ return view.extend({
 
 	handleActivate: function(p) {
 		var self = this;
+		this.setStatusMsg('');
 		return callActivateProfile(p.id).then(function(res) {
 			if (!res || !res.ok) {
-				ui.addNotification(null, E('p', _('Activation failed: %s').format((res && res.error) || 'unknown')), 'danger');
+				self.setStatusMsg(_('Activation failed: %s').format((res && res.error) || 'unknown'), true);
 				return;
 			}
-			var note = res.reloaded
-				? _('Profile "%s" activated and hot-reloaded.').format(p.name)
-				: _('Profile "%s" activated.').format(p.name);
-			ui.addNotification(null, E('p', note), 'info');
 			self.reloadList();
 		});
 	},
 
 	handleUpdateSub: function(id, label) {
 		var self = this;
-		ui.addNotification(null, E('p', _('Updating "%s"...').format(label)), 'info');
+		this.setStatusMsg(_('Updating "%s"...').format(label), false);
 		return callUpdateSubscription(id).then(function(res) {
 			if (!res || !res.ok) {
-				ui.addNotification(null, E('p', _('Update failed: %s').format((res && res.error) || 'unknown')), 'danger');
+				self.setStatusMsg(_('Update failed: %s').format((res && res.error) || 'unknown'), true);
 			} else {
-				ui.addNotification(null, E('p', id === '__all__'
-					? _('Updated %d subscription(s).').format(res.succeeded || 0)
-					: _('"%s" updated%s.').format(label, res.reloaded ? _(' & hot-reloaded') : '')), 'info');
+				self.setStatusMsg('', false);
 			}
 			self.reloadList();
 		});
 	},
 
-	handleDelete: function(p) {
+	handleDelete: function(p, btnEl) {
 		var self = this;
-		if (!confirm(_('Delete "%s"?').format(p.name))) return;
+		if (this.pendingDeleteId !== p.id) {
+			this.pendingDeleteId = p.id;
+			btnEl.textContent = _('Confirm Delete');
+			setTimeout(function() {
+				if (self.pendingDeleteId === p.id) {
+					self.pendingDeleteId = null;
+					btnEl.textContent = _('Delete');
+				}
+			}, 4000);
+			return;
+		}
+		this.pendingDeleteId = null;
 		return callDeleteProfile(p.id).then(function() {
+			self.setStatusMsg('', false);
 			self.reloadList();
 		});
 	},
 
 	renderTable: function(profiles) {
 		var self = this;
-		var tbody = document.getElementById('wrtbox-profiles-tbody');
-		if (!tbody) return;
-		tbody.innerHTML = '';
+		if (!this.tbodyEl) return;
+		this.tbodyEl.innerHTML = '';
 
 		if (!profiles || profiles.length === 0) {
-			tbody.appendChild(E('tr', { 'class': 'tr' }, [
+			this.tbodyEl.appendChild(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td center', 'colspan': '6' },
 					E('em', {}, _('No profiles yet.')))
 			]));
@@ -271,6 +317,7 @@ return view.extend({
 
 			var actions = [
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-apply',
 					'disabled': p.active ? '' : null,
 					'click': function() { self.handleActivate(p); }
@@ -280,24 +327,29 @@ return view.extend({
 
 			if (p.type === 'subscription') {
 				actions.push(E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-action',
 					'click': function() { self.handleUpdateSub(p.id, p.name); }
 				}, _('Update')), ' ');
 			}
 
+			var delBtn = E('button', {
+				'type': 'button',
+				'class': 'cbi-button cbi-button-negative',
+				'click': function() { self.handleDelete(p, delBtn); }
+			}, _('Delete'));
+
 			actions.push(
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button',
 					'click': function() { self.openProfileModal(p.type, p); }
 				}, _('Edit')),
 				' ',
-				E('button', {
-					'class': 'cbi-button cbi-button-negative',
-					'click': function() { self.handleDelete(p); }
-				}, _('Delete'))
+				delBtn
 			);
 
-			tbody.appendChild(E('tr', { 'class': 'tr' }, [
+			self.tbodyEl.appendChild(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td left' }, [
 					E('strong', {}, p.name),
 					p.url ? E('div', { 'style': 'font-size:11px;opacity:0.75;word-break:break-all;' }, p.url) : ''
@@ -309,7 +361,7 @@ return view.extend({
 					E('div', { 'style': 'font-size:11px;opacity:0.75;' }, p.updated_at || '-')
 				]),
 				E('td', { 'class': 'td center' }, statusBadge),
-				E('td', { 'class': 'td right' }, actions)
+				E('td', { 'class': 'td right', 'style': 'white-space:nowrap;' }, actions)
 			]));
 		});
 	},
@@ -318,25 +370,33 @@ return view.extend({
 		var self = this;
 		var profiles = (data && data.profiles) || [];
 
-		var viewNode = E('div', { 'class': 'cbi-map' }, [
+		this.tbodyEl = E('tbody', { 'id': 'wrtbox-profiles-tbody' });
+		this.statusMsgEl = E('div', { 'style': 'display:none;margin-bottom:10px;font-size:12px;' });
+
+		this.renderTable(profiles);
+
+		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('Subscriptions')),
 
-			E('div', { 'style': 'margin-bottom:12px;' }, [
+			E('div', { 'style': 'margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;' }, [
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-positive',
 					'click': function() { self.openProfileModal('local', null); }
 				}, _('Upload JSON')),
-				' ',
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-action',
 					'click': function() { self.openProfileModal('subscription', null); }
 				}, _('Add Subscription')),
-				' ',
 				E('button', {
+					'type': 'button',
 					'class': 'cbi-button cbi-button-apply',
 					'click': function() { self.handleUpdateSub('__all__', _('All')); }
 				}, _('Update All'))
 			]),
+
+			this.statusMsgEl,
 
 			E('div', { 'class': 'cbi-section' }, [
 				E('table', { 'class': 'table cbi-section-table' }, [
@@ -348,16 +408,10 @@ return view.extend({
 						E('th', { 'class': 'th center' }, _('Status')),
 						E('th', { 'class': 'th right' }, _('Actions'))
 					]),
-					E('tbody', { 'id': 'wrtbox-profiles-tbody' })
+					this.tbodyEl
 				])
 			])
 		]);
-
-		setTimeout(function() {
-			self.renderTable(profiles);
-		}, 0);
-
-		return viewNode;
 	},
 
 	handleSaveApply: null,

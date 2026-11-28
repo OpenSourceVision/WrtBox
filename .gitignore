@@ -9,3 +9,5 @@ tmp/
 dist/
 build/
 node_modules/
+package.json
+bun.lock

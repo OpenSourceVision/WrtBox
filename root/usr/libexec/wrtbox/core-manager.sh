@@ -559,6 +559,38 @@ install_core() {
 	return 0
 }
 
+uninstall_core() {
+	local core_path
+	core_path="$(get_uci core_path '/usr/libexec/wrtbox/sing-box')"
+
+	if [ -f "$TASK_LOCK" ]; then
+		local old_pid
+		old_pid="$(cat "$TASK_LOCK" 2>/dev/null)"
+		if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+			echo '{"ok":false,"error":"Another core operation is in progress"}'
+			return 1
+		fi
+	fi
+
+	if [ "$core_path" = "/usr/bin/sing-box" ] || [ -z "$core_path" ] || [ "$core_path" = "/" ]; then
+		echo '{"ok":false,"error":"Refusing to remove system or invalid path"}'
+		return 1
+	fi
+
+	if ubus -S call service list '{"name":"wrtbox"}' 2>/dev/null | grep -q '"running":true'; then
+		/etc/init.d/wrtbox stop >/dev/null 2>&1 || true
+	fi
+
+	rm -f "$core_path" "${core_path}.bak"
+	uci -q delete wrtbox.main.core_version || true
+	uci commit wrtbox
+	set_task_state "idle" 0 ""
+	log_task "Uninstalled core binary from ${core_path}"
+
+	printf '{"ok":true,"core_path":"%s"}\n' "$core_path"
+	return 0
+}
+
 test_cdn() {
 	local test_url="${1:-$(get_uci cdn_url 'https://gh-proxy.com/')}"
 	local probe="https://raw.githubusercontent.com/SagerNet/sing-box/main/README.md"
@@ -594,11 +626,14 @@ case "$1" in
 	install)
 		install_core "$2" "$3"
 		;;
+	uninstall)
+		uninstall_core
+		;;
 	test_cdn)
 		test_cdn "$2"
 		;;
 	*)
-		echo "Usage: $0 {arch|version|check [channel] [tag]|install [channel] [tag]|test_cdn [url]}" >&2
+		echo "Usage: $0 {arch|version|check [channel] [tag]|install [channel] [tag]|uninstall|test_cdn [url]}" >&2
 		exit 1
 		;;
 esac
