@@ -2,9 +2,6 @@
 
 # luci-app-wrtbox
 
-
-**专为 OpenWrt 25+ 打造的 sing-box 社区版网页管理插件**
-
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-25%2B%20(apk)-00B5E2?style=flat-square&logo=openwrt&logoColor=white)](https://openwrt.org/)
 [![Core](https://img.shields.io/badge/Core-reF1nd%2Fsing--box-6E44FF?style=flat-square)](https://github.com/reF1nd/sing-box-releases)
 [![Package](https://img.shields.io/badge/Package-all%20(.apk)-2EA44F?style=flat-square)](#安装方式)
@@ -14,7 +11,6 @@
 
 ---
 
-## 插件界面效果
 
 <div align="center">
   <img src="screenshot.png" alt="WrtBox UI Screenshot" width="100%" style="border-radius: 8px; border: 1px solid #33363f;" />
@@ -34,8 +30,6 @@
 ```sh
 apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 ```
-
-3. 刷新路由器后台页面，进入 **服务 → WrtBox** 即可使用。
 
 ---
 
