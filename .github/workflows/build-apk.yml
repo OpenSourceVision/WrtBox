@@ -85,39 +85,42 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            sdk
+            sdk.tar
+            sdk/dl
+            sdk/feeds
+            sdk/staging_dir/host
             .ccache
           key: wrtbox-sdk-${{ steps.sdk.outputs.version }}-${{ runner.os }}-${{ hashFiles('Makefile', 'htdocs/**', 'root/**', 'po/**') }}
           restore-keys: |
             wrtbox-sdk-${{ steps.sdk.outputs.version }}-${{ runner.os }}-
 
       - name: Download OpenWrt SDK
-        if: steps.caches.outputs.cache-hit != 'true'
         run: |
-          curl -fSL "${{ steps.sdk.outputs.url }}" -o "${{ steps.sdk.outputs.file }}"
+          if [ -f sdk.tar ]; then
+            echo "Using cached SDK archive"
+          else
+            curl -fSL "${{ steps.sdk.outputs.url }}" -o sdk.tar
+          fi
 
       - name: Extract OpenWrt SDK
-        if: steps.caches.outputs.cache-hit != 'true'
         run: |
+          rm -rf sdk
           mkdir -p sdk
-          tar -xf "${{ steps.sdk.outputs.file }}" -C sdk --strip-components=1
-          rm -f "${{ steps.sdk.outputs.file }}"
+          tar -xf sdk.tar -C sdk --strip-components=1
 
       - name: Prepare SDK and inject package
         run: |
           cd sdk
 
           if [ ! -f scripts/feeds ]; then
-            echo "ERROR: Cached SDK is incomplete"
+            echo "ERROR: SDK archive is incomplete"
             exit 1
           fi
 
-          if [ ! -d feeds/luci ]; then
-            ./scripts/feeds update base packages luci
-            ./scripts/feeds install -a -p luci
-            ./scripts/feeds install rpcd rpcd-mod-ucode ucode \
-              ucode-mod-fs ucode-mod-ubus ucode-mod-uci curl ca-bundle
-          fi
+          ./scripts/feeds update -i base packages luci
+          ./scripts/feeds install -a -p luci
+          ./scripts/feeds install rpcd rpcd-mod-ucode ucode \
+            ucode-mod-fs ucode-mod-ubus ucode-mod-uci curl ca-bundle
 
           mkdir -p package/luci-app-wrtbox
 
@@ -146,8 +149,6 @@ jobs:
 
           ccache --zero-stats >/dev/null 2>&1 || true
           export CCACHE_DIR="${{ env.CCACHE_DIR }}"
-          export CC="ccache gcc"
-          export CXX="ccache g++"
 
           echo "CONFIG_PACKAGE_luci-app-wrtbox=m" >> .config
           echo "CONFIG_PACKAGE_luci-i18n-wrtbox-zh-cn=m" >> .config
@@ -155,7 +156,6 @@ jobs:
           make defconfig
           make -j"$(nproc)" package/feeds/luci/luci-base/host/compile V=s
           make -j"$(nproc)" package/luci-app-wrtbox/compile V=s
-
           ccache --show-stats || true
 
       - name: Collect APK artifacts
