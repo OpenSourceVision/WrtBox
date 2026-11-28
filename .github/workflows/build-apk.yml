@@ -8,12 +8,12 @@ on:
         required: false
         default: ''
       create_release:
-        description: '构建完成后顺便发布为 GitHub Release'
+        description: '构建完成后发布到 GitHub Releases'
         type: boolean
         required: false
-        default: false
+        default: true
       release_tag:
-        description: 'Release 标签名（如 v1.0.0，勾选发布 Release 时填写）'
+        description: 'Release 标签名（留空则自动生成，如 v1.0.0-build.1）'
         required: false
         default: ''
 
@@ -40,7 +40,7 @@ jobs:
       - name: Resolve OpenWrt 25.12+ SDK URL
         id: sdk
         run: |
-          REQ_VER="${{ github.event.inputs.openwrt_version }}"
+          REQ_VER="${{ inputs.openwrt_version }}"
           if [ -n "$REQ_VER" ]; then
             VER="$REQ_VER"
           else
@@ -56,6 +56,7 @@ jobs:
             echo "ERROR: Could not find SDK archive at $DIR_URL"
             exit 1
           fi
+          echo "Resolved OpenWrt SDK: ${VER} -> ${SDK_FILE}"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "url=${DIR_URL}${SDK_FILE}" >> "$GITHUB_OUTPUT"
           echo "file=${SDK_FILE}" >> "$GITHUB_OUTPUT"
@@ -67,7 +68,7 @@ jobs:
           tar -xf "${{ steps.sdk.outputs.file }}" -C sdk --strip-components=1
           rm -f "${{ steps.sdk.outputs.file }}"
 
-      - name: Update feeds and prepare package
+      - name: Update feeds and inject package
         run: |
           cd sdk
           ./scripts/feeds update base packages luci
@@ -78,30 +79,47 @@ jobs:
             --exclude='.git' \
             --exclude='.github' \
             --exclude='sdk' \
+            --exclude='out' \
             ../ package/luci-app-wrtbox/
           chmod 0755 package/luci-app-wrtbox/root/etc/init.d/wrtbox \
+            package/luci-app-wrtbox/root/etc/uci-defaults/99-wrtbox \
+            package/luci-app-wrtbox/root/etc/hotplug.d/iface/99-wrtbox \
+            package/luci-app-wrtbox/root/etc/hotplug.d/firewall/99-wrtbox \
             package/luci-app-wrtbox/root/usr/libexec/wrtbox/*
+          rm -rf tmp
 
       - name: Configure and compile luci-app-wrtbox APK
         run: |
           cd sdk
-          echo "CONFIG_PACKAGE_luci-app-wrtbox=y" >> .config
+          echo "CONFIG_PACKAGE_luci-app-wrtbox=m" >> .config
+          echo "CONFIG_PACKAGE_luci-i18n-wrtbox-zh-cn=m" >> .config
           make defconfig
+          grep -E 'luci-app-wrtbox|luci-i18n-wrtbox' .config || true
+          make package/feeds/luci/luci-base/host/compile V=s
           make package/luci-app-wrtbox/compile V=s
 
       - name: Collect APK artifacts
         id: pkg
         run: |
           mkdir -p out
-          APK_FILES=$(find sdk/bin/packages -type f -name 'luci-app-wrtbox*.apk')
+          APK_FILES="$(find sdk/bin -type f -name '*wrtbox*.apk')"
           if [ -z "$APK_FILES" ]; then
             echo "ERROR: No .apk package generated!"
-            find sdk/bin -maxdepth 5
+            find sdk/bin -maxdepth 6
             exit 1
           fi
           cp -v $APK_FILES out/
           (cd out && sha256sum *.apk > sha256sums.txt)
           ls -lh out/
+
+          PKG_VER="$(grep -E '^PKG_VERSION:=' Makefile | cut -d= -f2 | tr -d '[:space:]')"
+          REQ_TAG="${{ inputs.release_tag }}"
+          if [ -n "$REQ_TAG" ]; then
+            TAG="$REQ_TAG"
+          else
+            TAG="v${PKG_VER:-1.0.0}-build.${{ github.run_number }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -111,9 +129,10 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: ${{ inputs.create_release && inputs.release_tag != '' }}
+        if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag }}
+          tag_name: ${{ steps.pkg.outputs.tag }}
+          name: "WRTBox ${{ steps.pkg.outputs.tag }} (OpenWrt ${{ steps.sdk.outputs.version }})"
           files: out/*
           generate_release_notes: true
