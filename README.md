@@ -24,7 +24,7 @@
 > **适用系统**：**OpenWrt 25.x.x 及以上版本**  
 > 本插件采用 **`apk` 安装包格式，全架构通用（x86_64 / ARM64 / ARM 等平台均可直接安装）**，内核会在网页端按设备架构自动匹配下载。
 
-1. 从本项目的 **Releases** 或 **Actions** 下载 `luci-app-wrtbox-*.apk` 安装包。
+1. 从本项目的 **Releases**下载 `luci-app-wrtbox-*.apk` 安装包。
 2. 上传到路由器 `/tmp` 目录后，在终端运行：
 
 ```sh
