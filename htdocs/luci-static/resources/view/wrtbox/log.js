@@ -68,8 +68,8 @@ return view.extend({
 						self.refreshLogs();
 					}
 				}, [
-					E('option', { 'value': 'service' }, _('Service Log')),
-					E('option', { 'value': 'tasks' }, _('Task Log'))
+					E('option', { 'value': 'service' }, _('Core Log')),
+					E('option', { 'value': 'tasks' }, _('Plugin Log'))
 				]),
 				E('button', {
 					'type': 'button',

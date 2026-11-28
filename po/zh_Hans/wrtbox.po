@@ -9,9 +9,6 @@ msgstr "WrtBox"
 msgid "Overview"
 msgstr "概览"
 
-msgid "Settings"
-msgstr "设置"
-
 msgid "Subscriptions"
 msgstr "订阅"
 
@@ -24,17 +21,20 @@ msgstr "运行状态"
 msgid "Service"
 msgstr "服务"
 
+msgid "Service Status"
+msgstr "服务状态"
+
 msgid "Core"
 msgstr "内核"
 
+msgid "Core Version"
+msgstr "内核版本"
+
 msgid "Profile"
-msgstr "当前配置"
+msgstr "配置文件"
 
 msgid "Inbounds"
 msgstr "入站模式"
-
-msgid "Outbounds / Rules"
-msgstr "出站 / 规则"
 
 msgid "Arch"
 msgstr "架构"
@@ -81,23 +81,20 @@ msgstr "提示：当前 external_controller 为 127.0.0.1，局域网访问请�
 msgid "Action \"%s\" failed: %s"
 msgstr "操作“%s”失败：%s"
 
-msgid "Runtime Settings"
-msgstr "运行配置"
+msgid "Core Settings"
+msgstr "内核设置"
 
-msgid "General"
-msgstr "常规"
+msgid "Subscription Settings"
+msgstr "订阅设置"
+
+msgid "Save Settings"
+msgstr "保存设置"
+
+msgid "Settings saved."
+msgstr "设置已保存。"
 
 msgid "Subscription"
 msgstr "订阅"
-
-msgid "Enable Service"
-msgstr "启用服务"
-
-msgid "Auto-Allow TUN Interface (fw4)"
-msgstr "自动放行 TUN 接口 (fw4)"
-
-msgid "Automatically add nftables accept rules (inet wrtbox_tun) when the active configuration uses a tun inbound."
-msgstr "当配置包含 tun 入站时，自动在独立 nftables 表（inet wrtbox_tun）中放行转发流量。"
 
 msgid "Core Binary Path"
 msgstr "内核路径"
@@ -187,13 +184,13 @@ msgid "Core binary not installed yet (%s)."
 msgstr "尚未安装内核 (%s)。"
 
 msgid "Auto-Update Core"
-msgstr "定时更新内核"
+msgstr "定时更新"
 
 msgid "Cron Schedule"
 msgstr "Cron 表达式"
 
 msgid "Auto-Update Subscriptions"
-msgstr "定时更新订阅"
+msgstr "定时更新"
 
 msgid "User-Agent"
 msgstr "User-Agent"
@@ -276,11 +273,11 @@ msgstr "编辑配置：%s"
 msgid "No profiles yet."
 msgstr "暂无配置，请上传 JSON 或添加订阅。"
 
-msgid "Service Log"
-msgstr "服务日志"
+msgid "Core Log"
+msgstr "内核日志"
 
-msgid "Task Log"
-msgstr "更新日志"
+msgid "Plugin Log"
+msgstr "插件日志"
 
 msgid "Refresh"
 msgstr "刷新"

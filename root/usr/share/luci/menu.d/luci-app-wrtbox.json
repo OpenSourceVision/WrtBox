@@ -19,7 +19,7 @@
 		}
 	},
 	"admin/services/wrtbox/settings": {
-		"title": "Settings",
+		"title": "Core",
 		"order": 2,
 		"action": {
 			"type": "view",

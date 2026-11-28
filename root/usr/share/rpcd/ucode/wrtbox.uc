@@ -262,7 +262,16 @@ return {
 						summary: summary
 					});
 				});
-				return { ok: true, active_profile: activeId, profiles: list };
+				return {
+					ok: true,
+					active_profile: activeId,
+					profiles: list,
+					sub_settings: {
+						auto_update: getMainOpt(cursor, 'sub_auto_update', '0') == '1',
+						cron: getMainOpt(cursor, 'sub_update_cron', '0 5 * * *'),
+						user_agent: getMainOpt(cursor, 'sub_user_agent', 'sing-box')
+					}
+				};
 			}
 		},
 
@@ -412,6 +421,37 @@ return {
 				if (!validId(id)) return { ok: false, error: 'Invalid profile ID' };
 				let res = runCmd('/usr/libexec/wrtbox/sub-manager.uc fetch ' + shellQuote(id));
 				try { return json(res.out); } catch (e) { return { ok: false, error: res.out || 'Fetch failed' }; }
+			}
+		},
+
+		save_sub_settings: {
+			args: { auto_update: '', cron: '', user_agent: '' },
+			call: function(req) {
+				let autoUpdate = (req.args.auto_update == '1' || req.args.auto_update == 'true') ? '1' : '0';
+				let cron = trim(req.args.cron || '0 5 * * *');
+				let ua = trim(req.args.user_agent || 'sing-box');
+				if (cron == '') cron = '0 5 * * *';
+				if (!match(cron, /^\S+(\s+\S+){4}$/)) {
+					return { ok: false, error: 'Invalid cron expression (must have 5 fields)' };
+				}
+				if (ua == '') ua = 'sing-box';
+				ua = replace(ua, /[\r\n\t]/g, '');
+
+				let cursor = uci.cursor();
+				cursor.set('wrtbox', 'main', 'sub_auto_update', autoUpdate);
+				cursor.set('wrtbox', 'main', 'sub_update_cron', cron);
+				cursor.set('wrtbox', 'main', 'sub_user_agent', ua);
+				cursor.commit('wrtbox');
+				system(['/usr/libexec/wrtbox/cron-task.sh', 'sync']);
+
+				return {
+					ok: true,
+					sub_settings: {
+						auto_update: autoUpdate == '1',
+						cron: cron,
+						user_agent: ua
+					}
+				};
 			}
 		},
 

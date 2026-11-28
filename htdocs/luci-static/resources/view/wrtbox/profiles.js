@@ -38,6 +38,12 @@ var callUpdateSubscription = rpc.declare({
 	params: ['id']
 });
 
+var callSaveSubSettings = rpc.declare({
+	object: 'luci.wrtbox',
+	method: 'save_sub_settings',
+	params: ['auto_update', 'cron', 'user_agent']
+});
+
 function formatSize(bytes) {
 	if (!bytes) return '-';
 	if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -369,11 +375,89 @@ return view.extend({
 	render: function(data) {
 		var self = this;
 		var profiles = (data && data.profiles) || [];
+		var subSettings = (data && data.sub_settings) || {
+			auto_update: false,
+			cron: '0 5 * * *',
+			user_agent: 'sing-box'
+		};
 
 		this.tbodyEl = E('tbody', { 'id': 'wrtbox-profiles-tbody' });
 		this.statusMsgEl = E('div', { 'style': 'display:none;margin-bottom:10px;font-size:12px;' });
 
 		this.renderTable(profiles);
+
+		var subCronRowEl = null;
+		var subAutoEl = E('input', {
+			'type': 'checkbox',
+			'checked': subSettings.auto_update ? '' : null,
+			'change': function() {
+				if (subCronRowEl) {
+					subCronRowEl.style.display = subAutoEl.checked ? '' : 'none';
+				}
+			}
+		});
+
+		var subCronEl = E('input', {
+			'type': 'text',
+			'class': 'cbi-input-text',
+			'value': subSettings.cron || '0 5 * * *',
+			'placeholder': '0 5 * * *'
+		});
+
+		var subUaEl = E('input', {
+			'type': 'text',
+			'class': 'cbi-input-text',
+			'value': subSettings.user_agent || 'sing-box',
+			'placeholder': 'sing-box'
+		});
+
+		var subSaveStatusEl = E('span', { 'style': 'margin-left:10px;font-size:12px;display:none;' });
+		var subSaveBtnEl = E('button', {
+			'type': 'button',
+			'class': 'cbi-button cbi-button-apply',
+			'click': function() {
+				subSaveBtnEl.disabled = true;
+				subSaveStatusEl.style.display = 'none';
+				subSaveStatusEl.textContent = '';
+				callSaveSubSettings(
+					subAutoEl.checked ? '1' : '0',
+					(subCronEl.value || '').trim() || '0 5 * * *',
+					(subUaEl.value || '').trim() || 'sing-box'
+				).then(function(res) {
+					subSaveBtnEl.disabled = false;
+					if (!res || !res.ok) {
+						subSaveStatusEl.style.display = 'inline';
+						subSaveStatusEl.style.color = '#c0392b';
+						subSaveStatusEl.textContent = (res && res.error) || _('Failed');
+						return;
+					}
+					if (res.sub_settings) {
+						subAutoEl.checked = !!res.sub_settings.auto_update;
+						subCronEl.value = res.sub_settings.cron || '0 5 * * *';
+						subUaEl.value = res.sub_settings.user_agent || 'sing-box';
+						if (subCronRowEl) {
+							subCronRowEl.style.display = subAutoEl.checked ? '' : 'none';
+						}
+					}
+					subSaveStatusEl.style.display = 'inline';
+					subSaveStatusEl.style.color = '#27ae60';
+					subSaveStatusEl.textContent = _('Settings saved.');
+				}).catch(function(err) {
+					subSaveBtnEl.disabled = false;
+					subSaveStatusEl.style.display = 'inline';
+					subSaveStatusEl.style.color = '#c0392b';
+					subSaveStatusEl.textContent = _('RPC error: %s').format(err && err.message ? err.message : (err || 'unknown'));
+				});
+			}
+		}, _('Save Settings'));
+
+		subCronRowEl = E('div', {
+			'class': 'cbi-value',
+			'style': subSettings.auto_update ? '' : 'display:none;'
+		}, [
+			E('label', { 'class': 'cbi-value-title' }, _('Cron Schedule')),
+			E('div', { 'class': 'cbi-value-field' }, [subCronEl])
+		]);
 
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('Subscriptions')),
@@ -409,6 +493,28 @@ return view.extend({
 						E('th', { 'class': 'th right' }, _('Actions'))
 					]),
 					this.tbodyEl
+				])
+			]),
+
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', {}, _('Subscription Settings')),
+				E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title' }, _('Auto-Update Subscriptions')),
+					E('div', { 'class': 'cbi-value-field' }, [
+						E('div', { 'class': 'cbi-checkbox' }, [subAutoEl])
+					])
+				]),
+				subCronRowEl,
+				E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title' }, _('User-Agent')),
+					E('div', { 'class': 'cbi-value-field' }, [subUaEl])
+				]),
+				E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title' }, ''),
+					E('div', { 'class': 'cbi-value-field' }, [
+						subSaveBtnEl,
+						subSaveStatusEl
+					])
 				])
 			])
 		]);

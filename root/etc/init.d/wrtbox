@@ -52,8 +52,8 @@ start_service() {
 	core_path="$(ensure_core_binary)" || return 1
 
 	active_profile="$(uci -q get wrtbox.main.active_profile)"
-	if [ ! -s "$ACTIVE_CONF" ] && [ -n "$active_profile" ]; then
-		/usr/libexec/wrtbox/sub-manager.uc prepare "$active_profile" >/dev/null 2>&1
+	if [ -n "$active_profile" ] && [ -f "/etc/wrtbox/profiles/${active_profile}.json" ]; then
+		/usr/libexec/wrtbox/sub-manager.uc prepare "$active_profile" >/dev/null 2>&1 || true
 	fi
 
 	if [ ! -s "$ACTIVE_CONF" ]; then

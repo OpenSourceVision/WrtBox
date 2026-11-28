@@ -7,9 +7,6 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-msgid "Settings"
-msgstr ""
-
 msgid "Subscriptions"
 msgstr ""
 
@@ -22,16 +19,19 @@ msgstr ""
 msgid "Service"
 msgstr ""
 
+msgid "Service Status"
+msgstr ""
+
 msgid "Core"
+msgstr ""
+
+msgid "Core Version"
 msgstr ""
 
 msgid "Profile"
 msgstr ""
 
 msgid "Inbounds"
-msgstr ""
-
-msgid "Outbounds / Rules"
 msgstr ""
 
 msgid "Arch"
@@ -67,19 +67,19 @@ msgstr ""
 msgid "Open Panel"
 msgstr ""
 
-msgid "Runtime Settings"
+msgid "Core Settings"
 msgstr ""
 
-msgid "General"
+msgid "Subscription Settings"
+msgstr ""
+
+msgid "Save Settings"
+msgstr ""
+
+msgid "Settings saved."
 msgstr ""
 
 msgid "Subscription"
-msgstr ""
-
-msgid "Enable Service"
-msgstr ""
-
-msgid "Auto-Allow TUN Interface (fw4)"
 msgstr ""
 
 msgid "Core Binary Path"
@@ -184,10 +184,10 @@ msgstr ""
 msgid "Save & Fetch"
 msgstr ""
 
-msgid "Service Log"
+msgid "Core Log"
 msgstr ""
 
-msgid "Task Log"
+msgid "Plugin Log"
 msgstr ""
 
 msgid "Refresh"

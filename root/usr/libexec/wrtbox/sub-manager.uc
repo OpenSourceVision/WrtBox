@@ -148,7 +148,7 @@ function inspectConfigObj(cfg) {
 			if (type(srv) != 'object') continue;
 			if (srv.type == 'api') {
 				if (type(srv.listen) == 'string') apiHost = trim(srv.listen);
-				if (srv.listen_port) apiPort = int(srv.listen_port);
+				apiPort = srv.listen_port ? int(srv.listen_port) : 9191;
 				if (type(srv.secret) == 'string') apiSecret = srv.secret;
 				if (type(srv.dashboard) == 'object') {
 					apiDashboard = srv.dashboard.enabled !== false;

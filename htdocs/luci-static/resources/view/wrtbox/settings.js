@@ -82,28 +82,14 @@ return view.extend({
 		var task = (data && data[1]) || {};
 		var m, s, o;
 
-		m = new form.Map('wrtbox', _('Settings'));
+		m = new form.Map('wrtbox', _('Core'));
 		this.mapObj = m;
 
-		s = m.section(form.NamedSection, 'main', 'main', _('Runtime Settings'));
+		s = m.section(form.NamedSection, 'main', 'main', _('Core Settings'));
 		s.anonymous = true;
 		s.addremove = false;
 
-		s.tab('general', _('General'));
-		s.tab('core', _('Core'));
-		s.tab('sub', _('Subscription'));
-
-		/* General Tab */
-		o = s.taboption('general', form.Flag, 'enabled', _('Enable Service'));
-		o.rmempty = false;
-
-		o = s.taboption('general', form.Flag, 'fw4_auto_tun', _('Auto-Allow TUN Interface (fw4)'),
-			_('Automatically add nftables accept rules (inet wrtbox_tun) when the active configuration uses a tun inbound.'));
-		o.default = '1';
-		o.rmempty = false;
-
-		/* Core Tab */
-		o = s.taboption('core', form.Value, 'core_path', _('Core Binary Path'),
+		o = s.option(form.Value, 'core_path', _('Core Binary Path'),
 			_('Independent installation path for sing-box. Does not overwrite /usr/bin/sing-box.'));
 		o.value('/usr/libexec/wrtbox/sing-box', '/usr/libexec/wrtbox/sing-box (' + _('Flash') + ')');
 		o.value('/tmp/wrtbox/sing-box', '/tmp/wrtbox/sing-box (' + _('RAM') + ')');
@@ -111,17 +97,17 @@ return view.extend({
 		o.default = '/usr/libexec/wrtbox/sing-box';
 		o.rmempty = false;
 
-		o = s.taboption('core', form.ListValue, 'core_channel', _('Release Channel'));
+		o = s.option(form.ListValue, 'core_channel', _('Release Channel'));
 		o.value('stable', _('Stable'));
 		o.value('prerelease', _('Testing'));
 		o.default = 'stable';
 
-		o = s.taboption('core', form.Flag, 'cdn_enabled', _('CDN Acceleration'),
+		o = s.option(form.Flag, 'cdn_enabled', _('CDN Acceleration'),
 			_('Accelerate GitHub downloads for core binary installation and updates.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.taboption('core', form.Value, 'cdn_url', _('CDN URL'));
+		o = s.option(form.Value, 'cdn_url', _('CDN URL'));
 		o.value('https://ghfast.top/', 'https://ghfast.top/');
 		o.value('https://gh-proxy.com/', 'https://gh-proxy.com/');
 		o.value('https://gh-proxy.org/', 'https://gh-proxy.org/');
@@ -235,7 +221,7 @@ return view.extend({
 			self.taskPollTimer = setInterval(tick, 1500);
 		}
 
-		o = s.taboption('core', form.DummyValue, '_core_actions', _('Core Management'));
+		o = s.option(form.DummyValue, '_core_actions', _('Core Management'));
 		o.renderWidget = function() {
 			return E('div', {}, [
 				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;' }, [
@@ -335,23 +321,12 @@ return view.extend({
 			]);
 		};
 
-		o = s.taboption('core', form.Flag, 'core_auto_update', _('Auto-Update Core'));
+		o = s.option(form.Flag, 'core_auto_update', _('Auto-Update Core'));
 		o.default = '0';
 
-		o = s.taboption('core', form.Value, 'core_update_cron', _('Cron Schedule'));
+		o = s.option(form.Value, 'core_update_cron', _('Cron Schedule'));
 		o.default = '0 4 * * 1';
 		o.depends('core_auto_update', '1');
-
-		/* Subscription Tab */
-		o = s.taboption('sub', form.Flag, 'sub_auto_update', _('Auto-Update Subscriptions'));
-		o.default = '0';
-
-		o = s.taboption('sub', form.Value, 'sub_update_cron', _('Cron Schedule'));
-		o.default = '0 5 * * *';
-		o.depends('sub_auto_update', '1');
-
-		o = s.taboption('sub', form.Value, 'sub_user_agent', _('User-Agent'));
-		o.default = 'sing-box';
 
 		if (task && task.status === 'running') {
 			startPolling();

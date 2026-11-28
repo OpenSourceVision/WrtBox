@@ -54,13 +54,39 @@ function buildPanelUrl(st) {
 	return 'http://' + window.location.hostname + ':9191/dashboard/#/groups';
 }
 
+function getPanelHint(st) {
+	var sum = st && st.active_summary;
+	if (sum && sum.api_port) {
+		var rawApiHost = (sum.api_host || '').trim();
+		if (rawApiHost === '127.0.0.1') {
+			return { text: _('Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access'), color: '#e67e22' };
+		}
+		if (!st.running) {
+			return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
+		}
+		return null;
+	}
+	if (sum && sum.clash_port) {
+		var rawHost = (sum.clash_host || '').trim();
+		if (rawHost === '127.0.0.1') {
+			return { text: _('Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access'), color: '#e67e22' };
+		}
+		if (!st.running) {
+			return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
+		}
+		return null;
+	}
+	if (!st || !st.running) {
+		return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
+	}
+	return { text: _('No panel config detected in profile; using official panel by default.'), color: '' };
+}
+
 return view.extend({
 	statusBodyEl: null,
-	panelUrlInputEl: null,
 	panelBtnEl: null,
-	panelHintEl: null,
 	actionMsgEl: null,
-	panelUserEdited: false,
+	currentPanelUrl: '',
 	serviceBusy: false,
 	serviceBtns: null,
 
@@ -75,7 +101,7 @@ return view.extend({
 			this.actionMsgEl.textContent = '';
 			return;
 		}
-		this.actionMsgEl.style.display = 'block';
+		this.actionMsgEl.style.display = 'inline-block';
 		this.actionMsgEl.style.color = isError ? '#c0392b' : '#27ae60';
 		this.actionMsgEl.textContent = text;
 	},
@@ -139,56 +165,6 @@ return view.extend({
 		});
 	},
 
-	syncPanelHref: function() {
-		if (!this.panelUrlInputEl || !this.panelBtnEl) return;
-		var val = (this.panelUrlInputEl.value || '').trim();
-		if (/^https?:\/\//i.test(val)) {
-			this.panelBtnEl.href = val;
-			this.panelBtnEl.style.opacity = '';
-		} else {
-			this.panelBtnEl.href = '#';
-			this.panelBtnEl.style.opacity = '0.6';
-		}
-	},
-
-	updatePanelSection: function(st) {
-		if (!this.panelUrlInputEl || !this.panelHintEl) return;
-		var autoUrl = buildPanelUrl(st);
-		if (!this.panelUserEdited) {
-			this.panelUrlInputEl.value = autoUrl;
-		}
-		this.syncPanelHref();
-
-		this.panelHintEl.style.color = '';
-		var sum = st && st.active_summary;
-		if (sum && sum.api_port) {
-			var rawApiHost = (sum.api_host || '').trim();
-			if (rawApiHost === '127.0.0.1') {
-				this.panelHintEl.style.color = '#e67e22';
-				this.panelHintEl.textContent = _('Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access');
-			} else if (!st.running) {
-				this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
-			} else {
-				this.panelHintEl.textContent = '';
-			}
-		} else if (sum && sum.clash_port) {
-			var rawHost = (sum.clash_host || '').trim();
-			if (rawHost === '127.0.0.1') {
-				this.panelHintEl.style.color = '#e67e22';
-				this.panelHintEl.textContent = _('Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access');
-			} else if (!st.running) {
-				this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
-			} else {
-				this.panelHintEl.textContent = '';
-			}
-		} else if (!st.running) {
-			this.panelHintEl.textContent = _('Service is stopped. Start the service before opening the panel.');
-		} else {
-			this.panelHintEl.textContent = _('No panel config detected in profile; using official panel by default.');
-		}
-		this.panelHintEl.style.display = this.panelHintEl.textContent ? 'block' : 'none';
-	},
-
 	renderStatusNodes: function(st) {
 		if (!this.statusBodyEl) return;
 
@@ -209,20 +185,34 @@ return view.extend({
 			}));
 		}
 
+		var panelUrl = buildPanelUrl(st);
+		this.currentPanelUrl = panelUrl;
+		if (this.panelBtnEl) {
+			this.panelBtnEl.href = panelUrl || '#';
+		}
+
+		var hint = getPanelHint(st);
+		var panelCellChildren = [
+			E('code', { 'style': 'font-size:13px;word-break:break-all;user-select:all;' }, panelUrl)
+		];
+		if (hint) {
+			panelCellChildren.push(E('div', {
+				'style': 'font-size:12px;margin-top:3px;' + (hint.color ? ('color:' + hint.color + ';') : 'opacity:0.75;')
+			}, hint.text));
+		}
+
 		this.statusBodyEl.innerHTML = '';
 
 		var rows = [
-			[_('Service'), statusBadge],
-			[_('Core'), E('div', {}, [
+			[_('Service Status'), statusBadge],
+			[_('Core Version'), E('div', {}, [
 				coreBadge,
 				E('div', { 'style': 'font-size:12px;opacity:0.8;margin-top:2px;' },
 					'%s | %s: %s | %s: %s'.format(st.core_path, _('Arch'), st.arch || '-', _('Free'), formatBytesKB(st.free_kb)))
 			])],
 			[_('Profile'), st.active_profile_name ? E('strong', {}, st.active_profile_name) : E('em', {}, _('None'))],
 			[_('Inbounds'), modesEl],
-			[_('Outbounds / Rules'), st.active_summary
-				? '%d / %d'.format(st.active_summary.outbounds || 0, st.active_summary.rule_sets || 0)
-				: '-']
+			[_('Panel URL'), E('div', {}, panelCellChildren)]
 		];
 
 		var self = this;
@@ -232,8 +222,6 @@ return view.extend({
 				E('td', { 'class': 'td left' }, r[1])
 			]));
 		});
-
-		this.updatePanelSection(st);
 	},
 
 	refreshStatus: function() {
@@ -256,7 +244,7 @@ return view.extend({
 		].join('\n'));
 
 		this.statusBodyEl = E('tbody', {});
-		this.actionMsgEl = E('div', { 'style': 'display:none;margin-top:8px;font-size:12px;' });
+		this.actionMsgEl = E('span', { 'style': 'display:none;font-size:13px;font-weight:normal;' });
 
 		this.serviceBtns = {
 			start: E('button', {
@@ -276,20 +264,6 @@ return view.extend({
 			}, _('Restart'))
 		};
 
-		this.panelUrlInputEl = E('input', {
-			'id': 'wrtbox-panel-url',
-			'type': 'text',
-			'class': 'cbi-input-text',
-			'style': 'width:100%;max-width:520px;box-sizing:border-box;',
-			'placeholder': 'http://' + window.location.hostname + ':9191/dashboard/#/groups',
-			'input': function() {
-				self.panelUserEdited = (self.panelUrlInputEl.value || '').trim() !== '';
-				self.syncPanelHref();
-			}
-		});
-
-		this.panelHintEl = E('div', { 'style': 'display:none;margin-top:4px;font-size:12px;opacity:0.85;' });
-
 		this.panelBtnEl = E('a', {
 			'id': 'wrtbox-panel-btn',
 			'class': 'cbi-button cbi-button-action wrtbox-btn',
@@ -298,35 +272,19 @@ return view.extend({
 			'rel': 'noopener noreferrer',
 			'style': 'text-decoration:none;white-space:nowrap;',
 			'mousedown': function() {
-				self.syncPanelHref();
+				if (self.currentPanelUrl) self.panelBtnEl.href = self.currentPanelUrl;
 			},
 			'click': function(ev) {
-				var val = (self.panelUrlInputEl.value || '').trim();
-				if (!/^https?:\/\//i.test(val)) {
+				if (!self.currentPanelUrl || !/^https?:\/\//i.test(self.currentPanelUrl)) {
 					ev.preventDefault();
-					self.panelHintEl.style.display = 'block';
-					self.panelHintEl.style.color = '#c0392b';
-					self.panelHintEl.textContent = _('Please enter a valid http:// or https:// panel URL.');
-					self.panelUrlInputEl.focus();
 					return;
 				}
-				self.panelBtnEl.href = val;
+				self.panelBtnEl.href = self.currentPanelUrl;
 			}
 		}, _('Open Panel'));
 
-		var panelBodyEl = E('tbody', {}, [
-			E('tr', { 'class': 'tr' }, [
-				E('td', { 'class': 'td left', 'style': 'width:28%;font-weight:bold;' }, _('Panel URL')),
-				E('td', { 'class': 'td left' }, [
-					this.panelUrlInputEl,
-					this.panelHintEl
-				])
-			])
-		]);
-
 		var statusTableEl = E('table', { 'class': 'table', 'id': 'wrtbox-status-table' }, [
-			this.statusBodyEl,
-			panelBodyEl
+			this.statusBodyEl
 		]);
 
 		this.renderStatusNodes(st);
@@ -340,15 +298,17 @@ return view.extend({
 			E('h2', {}, 'WrtBox'),
 
 			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Status')),
+				E('h3', { 'style': 'display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;' }, [
+					E('span', {}, _('Status')),
+					this.actionMsgEl
+				]),
 				statusTableEl,
 				E('div', { 'class': 'cbi-page-actions', 'style': 'margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;' }, [
 					this.serviceBtns.start,
 					this.serviceBtns.stop,
 					this.serviceBtns.restart,
 					this.panelBtnEl
-				]),
-				this.actionMsgEl
+				])
 			])
 		]);
 	},
