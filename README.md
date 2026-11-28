@@ -17,7 +17,7 @@
 ## 插件界面效果
 
 <div align="center">
-  <img src="/public/assets/aistudio/wrtbox_ui_screenshot.jpg" alt="WrtBox UI Screenshot" width="100%" style="border-radius: 8px; border: 1px solid #33363f;" />
+  <img src="screenshot.png" alt="WrtBox UI Screenshot" width="100%" style="border-radius: 8px; border: 1px solid #33363f;" />
 </div>
 
 ---
