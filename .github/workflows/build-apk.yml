@@ -121,6 +121,39 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+          MAIN_APK="$(find out -maxdepth 1 -type f -name 'luci-app-wrtbox*.apk' -exec basename {} \; | head -n 1)"
+          ZH_APK="$(find out -maxdepth 1 -type f -name 'luci-i18n-wrtbox*zh*.apk' -exec basename {} \; | head -n 1)"
+
+          TMP_ARGS="/tmp/${MAIN_APK}"
+          [ -n "$ZH_APK" ] && TMP_ARGS="${TMP_ARGS} /tmp/${ZH_APK}"
+
+          {
+            echo "## 安装命令（OpenWrt 25.x+ 全架构通用）"
+            echo ""
+            echo "### 1. 上传到路由器 \`/tmp\` 目录后安装"
+            echo ""
+            echo "**同时安装主程序 + 中文语言包：**"
+            echo '```sh'
+            echo "apk add --allow-untrusted ${TMP_ARGS}"
+            echo '```'
+            echo ""
+            echo "**单独安装：**"
+            echo '```sh'
+            echo "# 主程序"
+            echo "apk add --allow-untrusted /tmp/${MAIN_APK}"
+            if [ -n "$ZH_APK" ]; then
+              echo ""
+              echo "# 简体中文语言包"
+              echo "apk add --allow-untrusted /tmp/${ZH_APK}"
+            fi
+            echo '```'
+            echo ""
+            echo "### 2. 产物校验（SHA256）"
+            echo '```text'
+            cat out/sha256sums.txt
+            echo '```'
+          } > release_body.md
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -133,6 +166,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.pkg.outputs.tag }}
-          name: "WRTBox ${{ steps.pkg.outputs.tag }} (OpenWrt ${{ steps.sdk.outputs.version }})"
+          name: "WrtBox ${{ steps.pkg.outputs.tag }} (OpenWrt ${{ steps.sdk.outputs.version }})"
+          body_path: release_body.md
           files: out/*
           generate_release_notes: true
