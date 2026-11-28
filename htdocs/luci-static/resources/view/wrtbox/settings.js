@@ -42,7 +42,7 @@ return view.extend({
 		var task = (data && data[1]) || {};
 		var m = new form.Map('wrtbox');
 		this.mapObj = m;
-		var s = m.section(form.NamedSection, 'main', 'main', _('Core Settings'));
+		var s = m.section(form.NamedSection, 'main', 'main');
 		s.anonymous = true;
 		s.addremove = false;
 
@@ -277,6 +277,7 @@ return view.extend({
 			return E('div', { 'class': 'wrtbox-core-settings' }, [
 				style,
 				E('link', { 'rel': 'stylesheet', 'href': L.resource('view/wrtbox/common.css') }),
+				E('h2', { 'class': 'page-title-bar' }, _('Core')),
 				formEl
 			]);
 		});

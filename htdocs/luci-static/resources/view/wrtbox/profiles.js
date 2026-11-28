@@ -191,6 +191,7 @@ return view.extend({
 
 		return E('div', { 'class': 'wrtbox-page' }, [style,
 			E('link', { 'rel': 'stylesheet', 'href': L.resource('view/wrtbox/common.css') }),
+			E('h2', { 'class': 'page-title-bar' }, _('Subscriptions')),
 			E('div', { 'class': 'cbi-map' }, [
 				E('div', { 'class': 'wrtbox-toolbar' }, [
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-positive', 'click': function() { self.openProfileModal('local', null); } }, _('Upload JSON')),

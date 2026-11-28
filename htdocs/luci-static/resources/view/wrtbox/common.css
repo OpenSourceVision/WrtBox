@@ -2,19 +2,44 @@
 .wrtbox-core-settings,
 .wrtbox-page,
 .wrtbox-log-page {
-	--wb-primary: var(--primary, #5e72e4);
+	--wb-primary: #006fee;
 	--wb-foreground: var(--text-strong, var(--text-color, #252b36));
 	--wb-muted: var(--muted-text, #717987);
 	--wb-surface: var(--surface-color, #fff);
 	--wb-surface-soft: var(--surface-muted, #f4f5f7);
 	--wb-surface-inset: var(--surface-inset, #f4f5f7);
 	--wb-border: var(--border-color, #e4e7ec);
-	--wb-radius: 14px;
+	--wb-radius: 18px;
 	--wb-radius-control: 12px;
-	--wb-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+	--wb-shadow: var(--section-shadow, 0 12px 32px rgba(0, 0, 0, .24));
 	font-size: 14px;
 	line-height: 1.5;
 	color: var(--wb-foreground);
+}
+
+.wrtbox-overview,
+.wrtbox-core-settings,
+.wrtbox-page,
+.wrtbox-log-page {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.wrtbox-overview > .page-title-bar,
+.wrtbox-core-settings > .page-title-bar,
+.wrtbox-page > .page-title-bar,
+.wrtbox-log-page > .page-title-bar {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-height: 72px;
+	margin: 0;
+	padding: 16px 24px;
+	border: 1px solid var(--wb-border);
+	border-radius: var(--wb-radius);
+	background: var(--wb-surface);
+	box-shadow: var(--wb-shadow);
 }
 
 .wrtbox-overview .cbi-button,
@@ -144,6 +169,66 @@
 	line-height: 1.4;
 }
 
+.wrtbox-core-settings .cbi-section {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin: 0;
+	padding: 18px;
+}
+
+.wrtbox-core-settings .cbi-section > h3 {
+	grid-column: 1 / -1;
+}
+
+.wrtbox-core-settings .cbi-section > .cbi-section-node {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.wrtbox-core-settings .cbi-section .cbi-value {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: 108px;
+	margin: 0;
+	padding: 14px 16px;
+	border: 1px solid var(--wb-border);
+	border-radius: 15px;
+	background: var(--wb-surface-soft);
+}
+
+.wrtbox-core-settings .cbi-section .cbi-value:last-child {
+	border-bottom: 1px solid var(--wb-border);
+}
+
+.wrtbox-core-settings .cbi-value-title {
+	width: auto;
+	padding: 0;
+}
+
+.wrtbox-core-settings .cbi-value-field {
+	width: 100%;
+}
+
+.wrtbox-core-settings .cbi-section .cbi-value:has(.wrtbox-core-actions) {
+	grid-column: 1 / -1;
+}
+
+.wrtbox-core-settings .cbi-section .cbi-value:has(.wrtbox-core-actions) .cbi-value-field {
+	width: 100%;
+}
+
 .wrtbox-overview .cbi-value-title,
 .wrtbox-core-settings .cbi-value-title,
 .wrtbox-page .cbi-value-title,
@@ -250,6 +335,27 @@
 }
 
 @media (max-width: 680px) {
+	.wrtbox-overview > .page-title-bar,
+	.wrtbox-core-settings > .page-title-bar,
+	.wrtbox-page > .page-title-bar,
+	.wrtbox-log-page > .page-title-bar {
+		min-height: 64px;
+		padding: 14px 16px;
+	}
+
+	.wrtbox-core-settings .cbi-section {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 10px;
+	}
+
+	.wrtbox-core-settings .cbi-section > .cbi-section-node {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.wrtbox-core-settings .cbi-section .cbi-value:has(.wrtbox-core-actions) {
+		grid-column: 1;
+	}
+
 	.wrtbox-overview .cbi-button,
 	.wrtbox-core-settings .cbi-button,
 	.wrtbox-page .cbi-button,

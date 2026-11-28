@@ -52,6 +52,7 @@ return view.extend({
 
 		return E('div', { 'class': 'wrtbox-log-page' }, [style,
 			E('link', { 'rel': 'stylesheet', 'href': L.resource('view/wrtbox/common.css') }),
+			E('h2', { 'class': 'page-title-bar' }, _('Logs')),
 			E('div', { 'class': 'wrtbox-log-card' }, [
 				E('div', { 'class': 'wrtbox-log-toolbar' }, [typeSelect,
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-action', 'click': function() { self.refreshLogs(); } }, _('Refresh')), clearBtn]),
