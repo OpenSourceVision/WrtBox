@@ -12,6 +12,15 @@ var callGetCoreTask = rpc.declare({ object: 'luci.wrtbox', method: 'get_core_tas
 var callSaveCdn = rpc.declare({ object: 'luci.wrtbox', method: 'save_cdn', params: ['enabled', 'url'] });
 var callTestCdn = rpc.declare({ object: 'luci.wrtbox', method: 'test_cdn', params: ['url'] });
 
+function loadStylesheet() {
+	if (document.getElementById('wrtbox-theme-style')) return;
+	var link = document.createElement('link');
+	link.id = 'wrtbox-theme-style';
+	link.rel = 'stylesheet';
+	link.href = '/luci-static/resources/wrtbox.css';
+	document.head.appendChild(link);
+}
+
 function parseCronTime(value) {
 	var fields = String(value || '').trim().split(/\s+/);
 	if (fields.length !== 5 || !/^\d{1,2}$/.test(fields[0]) || !/^\d{1,2}$/.test(fields[1])) return null;
@@ -54,6 +63,7 @@ return view.extend({
 
 	render: function(data) {
 		var self = this;
+		loadStylesheet();
 		var st = (data && data[0]) || {};
 		var task = (data && data[1]) || {};
 		var m = new form.Map('wrtbox');
@@ -283,7 +293,7 @@ return view.extend({
 
 		/* form.Map.render() is asynchronous; wait for its DOM before building the view. */
 		return m.render().then(function(formEl) {
-			return E('div', { 'class': 'cbi-map' }, [
+			return E('div', { 'class': 'cbi-map wrtbox-settings-page' }, [
 				E('h2', {}, _('Core')),
 				formEl
 			]);

@@ -11,6 +11,15 @@ var callActivateProfile = rpc.declare({ object: 'luci.wrtbox', method: 'activate
 var callUpdateSubscription = rpc.declare({ object: 'luci.wrtbox', method: 'update_subscription', params: ['id'] });
 var callSaveSubSettings = rpc.declare({ object: 'luci.wrtbox', method: 'save_sub_settings', params: ['auto_update', 'cron', 'user_agent'] });
 
+function loadStylesheet() {
+	if (document.getElementById('wrtbox-theme-style')) return;
+	var link = document.createElement('link');
+	link.id = 'wrtbox-theme-style';
+	link.rel = 'stylesheet';
+	link.href = '/luci-static/resources/wrtbox.css';
+	document.head.appendChild(link);
+}
+
 function formatSize(bytes) {
 	var size = Number(bytes);
 	if (!isFinite(size) || size <= 0) return '-';
@@ -165,6 +174,7 @@ return view.extend({
 	renderTable: function(profiles) {
 		var self = this;
 		if (!this.tbodyEl) return;
+		loadStylesheet();
 		this.tbodyEl.innerHTML = '';
 		if (!profiles || !profiles.length) {
 			this.tbodyEl.appendChild(E('tr', {}, [E('td', { 'colspan': '6' }, E('em', {}, _('No profiles yet.')))]));
@@ -181,18 +191,17 @@ return view.extend({
 				E('td', {}, p.type === 'subscription' ? _('Subscription') : _('Local')),
 				E('td', {}, formatSize(p.size)),
 				E('td', {}, formatUpdated(p.updated_at)),
-				E('td', {}, status),
-				E('td', {}, actions.reduce(function(nodes, action, index) {
-					if (index) nodes.push(' ');
-					nodes.push(action);
-					return nodes;
-				}, []))
+				E('td', {}, E('span', {
+					'class': 'wrtbox-profile-status' + (p.active ? ' wrtbox-profile-status-active' : '')
+				}, status)),
+				E('td', {}, E('div', { 'class': 'wrtbox-profile-actions' }, actions))
 			]));
 		});
 	},
 
 	render: function(data) {
 		var self = this;
+		loadStylesheet();
 		var profiles = (data && data.profiles) || [];
 		var settings = (data && data.sub_settings) || { auto_update: false, cron: '0 5 * * *', user_agent: 'sing-box' };
 		this.tbodyEl = E('tbody', { 'id': 'wrtbox-profiles-tbody' });
@@ -240,7 +249,7 @@ return view.extend({
 		cronRow = E('div', { 'class': 'cbi-value', 'hidden': !settings.auto_update }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-time' }, _('Daily Update Time')), E('div', { 'class': 'cbi-value-field' }, [updateTime, cronHint])]);
 		var userAgentRow = E('div', { 'class': 'cbi-value' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-ua' }, _('User-Agent')), E('div', { 'class': 'cbi-value-field' }, [userAgent])]);
 
-		return E('div', { 'class': 'cbi-map' }, [
+		return E('div', { 'class': 'cbi-map wrtbox-profiles-page' }, [
 			E('h2', {}, _('Subscriptions')),
 			E('p', {}, [
 				E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-positive', 'click': function() { self.openProfileModal('local', null); } }, _('Upload JSON')), ' ',

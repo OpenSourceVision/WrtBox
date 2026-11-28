@@ -15,6 +15,15 @@ var callServiceAction = rpc.declare({
 	params: ['action']
 });
 
+function loadStylesheet() {
+	if (document.getElementById('wrtbox-theme-style')) return;
+	var link = document.createElement('link');
+	link.id = 'wrtbox-theme-style';
+	link.rel = 'stylesheet';
+	link.href = '/luci-static/resources/wrtbox.css';
+	document.head.appendChild(link);
+}
+
 function formatBytesKB(kb) {
 	if (kb == null || isNaN(kb)) return '-';
 	if (kb >= 1024 * 1024) return (kb / (1024 * 1024)).toFixed(2) + ' GB';
@@ -108,6 +117,7 @@ return view.extend({
 		if (statusLine) {
 			var busyLabels = { start: _('Starting...'), stop: _('Stopping...'), restart: _('Restarting...') };
 			statusLine.textContent = busyLabels[action] || _('Processing...');
+			statusLine.className = 'wrtbox-status-badge wrtbox-status-busy';
 		}
 
 		var attempts = 0;
@@ -153,6 +163,7 @@ return view.extend({
 		var self = this;
 		if (!this.overviewContainerEl) return;
 		this.currentStatus = st;
+		loadStylesheet();
 
 		var panelUrl = buildPanelUrl(st);
 		this.currentPanelUrl = panelUrl;
@@ -166,9 +177,17 @@ return view.extend({
 		var pendingLabels = { start: _('Starting...'), stop: _('Stopping...'), restart: _('Restarting...') };
 		var isBusy = !!pendingAction;
 		var statusText = isBusy ? pendingLabels[pendingAction] : (isRunning ? _('Running') : _('Stopped'));
-		var statusParts = [statusText];
-		if (isRunning && pid) {
-			statusParts.push('PID ' + pid, _('RAM: %s').format(mem));
+		var statusClass = isBusy ? 'wrtbox-status-busy'
+			: (isRunning ? 'wrtbox-status-running' : 'wrtbox-status-stopped');
+		var statusBadge = E('span', {
+			'id': 'ov-service-status-line',
+			'class': 'wrtbox-status-badge ' + statusClass
+		}, statusText);
+		var statusDetails = E('div', { 'class': 'wrtbox-status-details' });
+		statusDetails.appendChild(statusBadge);
+		if (isRunning) {
+			if (pid) statusDetails.appendChild(E('span', {}, 'PID ' + pid));
+			statusDetails.appendChild(E('span', {}, _('Memory: %s').format(mem)));
 		}
 		var coreVersionText = st.core_exists
 			? (st.core_version || st.core_tag || _('Installed')) + ' (' + (st.core_channel === 'prerelease' ? _('Testing') : _('Stable')) + ')'
@@ -185,17 +204,17 @@ return view.extend({
 		var serviceSection = E('div', { 'id': 'ov-hero-bar', 'class': 'cbi-section' }, [
 			E('h3', {}, _('Status')),
 			E('div', { 'class': 'cbi-section-node' }, [
-				makeRow(_('Status'), E('span', { 'id': 'ov-service-status-line' }, statusParts.join(' · '))),
-				makeRow(_('Actions'), [
-					this.serviceBtns.start, ' ',
-					this.serviceBtns.stop, ' ',
-					this.serviceBtns.restart, ' ',
+				makeRow(_('Status'), statusDetails),
+				makeRow(_('Actions'), E('div', { 'class': 'wrtbox-overview-actions' }, [
+					this.serviceBtns.start,
+					this.serviceBtns.stop,
+					this.serviceBtns.restart,
 					this.panelBtnEl
-				])
+				]))
 			])
 		]);
 		var systemSection = E('div', { 'class': 'cbi-section' }, [
-			E('div', { 'class': 'cbi-section-node' }, [
+			E('div', { 'class': 'cbi-section-node wrtbox-system-grid' }, [
 				makeRow(_('Core Version'), coreVersionText),
 				makeRow(_('System Architecture'), (st.arch || '-') + ' · ' + _('Free: %s').format(formatBytesKB(st.free_kb))),
 				makeRow(_('Profile'), st.active_profile_name || _('None')),
@@ -277,7 +296,7 @@ return view.extend({
 			return self.refreshStatus();
 		}, 5);
 
-		return E('div', { 'class': 'cbi-map' }, [
+		return E('div', { 'class': 'cbi-map wrtbox-overview-page' }, [
 			E('h2', {}, _('Status')),
 			this.overviewContainerEl
 		]);
