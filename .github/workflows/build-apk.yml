@@ -96,18 +96,25 @@ jobs:
           echo "url=${DIR_URL}${SDK_FILE}" >> "$GITHUB_OUTPUT"
           echo "file=$SDK_FILE" >> "$GITHUB_OUTPUT"
 
+      # SDK 压缩包只随 OpenWrt 版本变化，key 不含源码 hash，源码改动不会导致重新下载
+      - name: Restore SDK archive cache
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: sdk.tar
+          key: wrtbox-sdk-archive-v1-${{ steps.sdk.outputs.version }}-${{ runner.os }}
+
       - name: Restore build cache
-        id: caches
+        id: cache-build
         uses: actions/cache@v4
         with:
           path: |
-            sdk.tar
             sdk/dl
             sdk/staging_dir/host
             .ccache
-          key: wrtbox-sdk-v2-${{ steps.sdk.outputs.version }}-${{ runner.os }}-${{ hashFiles('Makefile', 'htdocs/**', 'root/**', 'po/**') }}
+          key: wrtbox-build-v2-${{ steps.sdk.outputs.version }}-${{ runner.os }}-${{ hashFiles('Makefile', 'htdocs/**', 'root/**', 'po/**') }}
           restore-keys: |
-            wrtbox-sdk-v2-${{ steps.sdk.outputs.version }}-${{ runner.os }}-
+            wrtbox-build-v2-${{ steps.sdk.outputs.version }}-${{ runner.os }}-
 
       - name: Download SDK
         run: |
