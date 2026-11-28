@@ -31,6 +31,33 @@ apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 
 ---
 
+## 依赖说明（sing-box 运行环境）
+
+由于本插件默认不强绑定所有内核模块，请根据你配置文件中使用的入站模式提前安装对应依赖（OpenWrt 25+ 使用 `apk`）：
+
+| 依赖包 | 适用场景 | 说明 |
+| :--- | :--- | :--- |
+| `kmod-tun` | **TUN 模式** | 创建 `tun` 虚拟网卡，使用 `tun` 入站时必装 |
+| `kmod-inet-diag` | **基础诊断 / 进程匹配** | Socket 状态查询与连接信息诊断，建议必装 |
+| `kmod-nft-tproxy` | **TProxy 透明代理** | 使用 `tproxy` 入站配合 `nftables` 劫持流量时必装 |
+| `kmod-nft-socket` | **TProxy / Socket 匹配** | 配合 `tproxy` 识别本地 Socket 防止回环时必装 |
+| `kmod-nft-queue` | **NFQUEUE 队列** | 使用基于 `nftables` `queue` 转发的规则时必装 |
+| `ip-full` | **策略路由（推荐）** | 提供完整 `ip rule` / `ip route` 支持，部分 `tun` 路由场景建议安装 |
+| `ca-bundle` | **TLS 证书** | HTTPS 订阅拉取与 TLS 校验（安装本插件时已自动附带） |
+
+### 一键安装常用依赖
+
+```sh
+apk update
+apk add kmod-tun kmod-inet-diag kmod-nft-tproxy kmod-nft-socket kmod-nft-queue ip-full ca-bundle
+```
+
+> [!NOTE]
+> - 如果你仅使用 **TUN 模式**，通常安装 `kmod-tun kmod-inet-diag ip-full` 即可；如需同时兼容 TProxy / NFQUEUE 规则，建议全部安装。
+> - 部分第三方固件已将 `TUN` 或 `NFT_TPROXY` 直接编译进内核，或需与固件内核版本一致才能安装 `kmod-*`；若提示内核版本不匹配，请使用对应固件软件源或自行确认内核已内置相关特性。
+
+---
+
 ## 目录说明
 
 | 用途 | 路径 |
