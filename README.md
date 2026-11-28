@@ -1,8 +1,7 @@
 <div align="center">
 
-# WRTBox
+# luci-app-wrtbox
 
-`luci-app-wrtbox`
 
 **专为 OpenWrt 25+ 打造的 sing-box 社区版网页管理插件**
 
