@@ -1,0 +1,272 @@
+.wrtbox-overview,
+.wrtbox-core-settings,
+.wrtbox-page,
+.wrtbox-log-page {
+	--wb-primary: var(--primary, #5e72e4);
+	--wb-foreground: var(--text-strong, var(--text-color, #252b36));
+	--wb-muted: var(--muted-text, #717987);
+	--wb-surface: var(--surface-color, #fff);
+	--wb-surface-soft: var(--surface-muted, #f4f5f7);
+	--wb-surface-inset: var(--surface-inset, #f4f5f7);
+	--wb-border: var(--border-color, #e4e7ec);
+	--wb-radius: 14px;
+	--wb-radius-control: 12px;
+	--wb-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--wb-foreground);
+}
+
+.wrtbox-overview .cbi-button,
+.wrtbox-core-settings .cbi-button,
+.wrtbox-page .cbi-button,
+.wrtbox-log-page .cbi-button,
+.wrtbox-form-heading .cbi-button,
+.wrtbox-modal-actions .cbi-button {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 84px;
+	width: auto;
+	height: 38px;
+	min-height: 38px;
+	margin: 0;
+	padding: 0 15px;
+	border: 1px solid var(--wb-border);
+	border-radius: var(--wb-radius-control);
+	background: var(--wb-surface-soft);
+	color: var(--wb-foreground);
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.25;
+	text-align: center;
+	text-decoration: none;
+	white-space: nowrap;
+	box-shadow: none;
+	transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.wrtbox-overview .cbi-button-positive,
+.wrtbox-core-settings .cbi-button-positive,
+.wrtbox-page .cbi-button-positive,
+.wrtbox-overview .cbi-button-apply,
+.wrtbox-core-settings .cbi-button-apply,
+.wrtbox-page .cbi-button-apply,
+.wrtbox-overview .cbi-button-action,
+.wrtbox-core-settings .cbi-button-action,
+.wrtbox-page .cbi-button-action,
+.wrtbox-log-page .cbi-button-action,
+.wrtbox-form-heading .cbi-button-action {
+	border-color: var(--wb-primary);
+	background: var(--wb-primary);
+	color: var(--text-on-accent, #fff);
+}
+
+.wrtbox-overview .cbi-button-negative,
+.wrtbox-core-settings .cbi-button-negative,
+.wrtbox-page .cbi-button-negative,
+.wrtbox-log-page .cbi-button-negative {
+	border-color: var(--danger-bg, var(--danger, #f5365c));
+	background: var(--danger-bg, var(--danger, #f5365c));
+	color: var(--text-on-accent, #fff);
+}
+
+.wrtbox-modal-actions .cbi-button-positive {
+	border-color: var(--wb-primary);
+	background: var(--wb-primary);
+	color: var(--text-on-accent, #fff);
+}
+
+.wrtbox-overview .cbi-button:hover:not(:disabled),
+.wrtbox-core-settings .cbi-button:hover:not(:disabled),
+.wrtbox-page .cbi-button:hover:not(:disabled),
+.wrtbox-log-page .cbi-button:hover:not(:disabled),
+.wrtbox-form-heading .cbi-button:hover:not(:disabled),
+.wrtbox-modal-actions .cbi-button:hover:not(:disabled) {
+	filter: none;
+	transform: translateY(-1px);
+	box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
+}
+
+.wrtbox-overview .cbi-button:focus-visible,
+.wrtbox-core-settings .cbi-button:focus-visible,
+.wrtbox-page .cbi-button:focus-visible,
+.wrtbox-log-page .cbi-button:focus-visible,
+.wrtbox-form-heading .cbi-button:focus-visible,
+.wrtbox-modal-actions .cbi-button:focus-visible {
+	outline: 2px solid var(--control-focus, var(--wb-primary));
+	outline-offset: 2px;
+}
+
+.wrtbox-overview .cbi-button:disabled,
+.wrtbox-core-settings .cbi-button:disabled,
+.wrtbox-page .cbi-button:disabled,
+.wrtbox-log-page .cbi-button:disabled,
+.wrtbox-form-heading .cbi-button:disabled,
+.wrtbox-modal-actions .cbi-button:disabled {
+	opacity: .55;
+	cursor: not-allowed;
+	transform: none;
+	box-shadow: none;
+}
+
+.wrtbox-overview .page-title-bar,
+.wrtbox-core-settings .page-title-bar,
+.wrtbox-page .page-title-bar,
+.wrtbox-log-page .page-title-bar {
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--wb-foreground);
+}
+
+.wrtbox-overview .cbi-section,
+.wrtbox-core-settings .cbi-section,
+.wrtbox-page .cbi-section,
+.wrtbox-log-page .wrtbox-log-card {
+	border: 1px solid var(--wb-border);
+	border-radius: var(--wb-radius);
+	background: var(--wb-surface);
+	box-shadow: var(--wb-shadow);
+}
+
+.wrtbox-overview .cbi-section h3,
+.wrtbox-core-settings .cbi-section h3,
+.wrtbox-page .cbi-section h3,
+.wrtbox-log-page .cbi-section h3 {
+	border-color: var(--wb-border);
+	background: var(--wb-surface-soft);
+	color: var(--wb-foreground);
+	font-size: 16px;
+	font-weight: 650;
+	line-height: 1.4;
+}
+
+.wrtbox-overview .cbi-value-title,
+.wrtbox-core-settings .cbi-value-title,
+.wrtbox-page .cbi-value-title,
+.wrtbox-log-page .cbi-value-title,
+.wrtbox-overview .cbi-value-field,
+.wrtbox-core-settings .cbi-value-field,
+.wrtbox-page .cbi-value-field,
+.wrtbox-log-page .cbi-value-field,
+.wrtbox-page .cbi-section-table th,
+.wrtbox-page .cbi-section-table td,
+.wrtbox-form-field {
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.wrtbox-overview .cbi-value-title,
+.wrtbox-core-settings .cbi-value-title,
+.wrtbox-page .cbi-value-title {
+	color: var(--wb-foreground);
+	font-weight: 600;
+}
+
+.wrtbox-core-settings .cbi-value-description,
+.wrtbox-core-settings .cbi-value-description small,
+.wrtbox-page .cbi-value-description,
+.wrtbox-page .cbi-value-description small {
+	color: var(--wb-muted);
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.wrtbox-overview .cbi-input-text,
+.wrtbox-core-settings .cbi-input-text,
+.wrtbox-page .cbi-input-text,
+.wrtbox-log-page .cbi-input-text,
+.wrtbox-overview .cbi-input-select,
+.wrtbox-core-settings .cbi-input-select,
+.wrtbox-page .cbi-input-select,
+.wrtbox-log-page .cbi-input-select,
+.wrtbox-form-field .cbi-input-text,
+.wrtbox-form-field textarea {
+	box-sizing: border-box;
+	min-height: 40px;
+	border: 1px solid var(--wb-border);
+	border-radius: var(--wb-radius-control);
+	background: var(--wb-surface-inset);
+	color: var(--wb-foreground);
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1.4;
+	transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.wrtbox-overview .cbi-input-text:focus,
+.wrtbox-core-settings .cbi-input-text:focus,
+.wrtbox-page .cbi-input-text:focus,
+.wrtbox-log-page .cbi-input-text:focus,
+.wrtbox-overview .cbi-input-select:focus,
+.wrtbox-core-settings .cbi-input-select:focus,
+.wrtbox-page .cbi-input-select:focus,
+.wrtbox-log-page .cbi-input-select:focus,
+.wrtbox-form-field .cbi-input-text:focus,
+.wrtbox-form-field textarea:focus {
+	border-color: var(--wb-primary);
+	outline: 0;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-primary) 22%, transparent);
+}
+
+.wrtbox-form-heading .cbi-button,
+.wrtbox-modal-actions .cbi-button {
+	font-family: inherit;
+}
+
+.wrtbox-overview .ov-cell-label,
+.wrtbox-overview .ov-cell-sub,
+.wrtbox-overview .ov-meta-pill,
+.wrtbox-core-settings .wrtbox-progress-message,
+.wrtbox-page .wrtbox-profile-url,
+.wrtbox-page .wrtbox-save-status,
+.wrtbox-log-page .wrtbox-log-viewer {
+	font-size: 12px;
+}
+
+.wrtbox-overview .ov-cell-value {
+	font-size: 15px;
+}
+
+.wrtbox-page .cbi-section-table tbody tr:hover {
+	background: var(--wb-surface-soft);
+}
+
+.wrtbox-log-page .wrtbox-log-card {
+	overflow: hidden;
+}
+
+.wrtbox-log-page .wrtbox-log-toolbar {
+	border-color: var(--wb-border);
+	background: var(--wb-surface-soft);
+}
+
+.wrtbox-log-page .wrtbox-log-viewer {
+	background: var(--wb-surface-inset);
+	color: var(--log-text, var(--wb-foreground));
+}
+
+@media (max-width: 680px) {
+	.wrtbox-overview .cbi-button,
+	.wrtbox-core-settings .cbi-button,
+	.wrtbox-page .cbi-button,
+	.wrtbox-log-page .cbi-button,
+	.wrtbox-form-heading .cbi-button,
+	.wrtbox-modal-actions .cbi-button {
+		min-width: 78px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wrtbox-overview .cbi-button,
+	.wrtbox-core-settings .cbi-button,
+	.wrtbox-page .cbi-button,
+	.wrtbox-log-page .cbi-button,
+	.wrtbox-form-heading .cbi-button,
+	.wrtbox-modal-actions .cbi-button {
+		transition: none;
+	}
+}

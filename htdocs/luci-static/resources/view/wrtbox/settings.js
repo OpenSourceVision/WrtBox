@@ -253,28 +253,32 @@ return view.extend({
 		if (task && task.status === 'running') startPolling();
 
 		var style = E('style', {}, [
-			'.wrtbox-core-settings .cbi-section{background:var(--bg-card,#22252b);border:1px solid var(--border,#363a45);border-radius:14px;overflow:hidden;margin:0 0 20px;box-shadow:0 12px 32px rgba(0,0,0,.14)}',
-			'.wrtbox-core-settings .cbi-section h3{margin:0;padding:20px 24px;background:linear-gradient(120deg,rgba(91,115,235,.16),rgba(91,115,235,.035));border-bottom:1px solid var(--border,#363a45);font-size:18px;font-weight:650;color:var(--text,#e8eaf0)}',
-			'.wrtbox-core-settings .cbi-section .cbi-value{display:flex;align-items:flex-start;padding:18px 24px;border-bottom:1px solid var(--border,#363a45);gap:24px}',
+			'.wrtbox-core-settings .cbi-section{background:var(--surface-color,#252526);border:1px solid var(--border-color,#3c3c3c);border-radius:var(--radius-card,12px);overflow:hidden;margin:0 0 20px;box-shadow:var(--section-shadow,0 0 0.5rem rgba(0,0,0,.35))}',
+			'.wrtbox-core-settings .cbi-section h3{margin:0;padding:20px 24px;background:color-mix(in srgb,var(--primary,#5e72e4) 8%,var(--surface-color,#252526));border-bottom:1px solid var(--border-color,#3c3c3c);font-size:16px;font-weight:650;color:var(--text-strong,var(--text-color,#e6e6e6))}',
+			'.wrtbox-core-settings .cbi-section .cbi-value{display:flex;align-items:flex-start;padding:18px 24px;border-bottom:1px solid var(--border-color,#3c3c3c);gap:24px}',
 			'.wrtbox-core-settings .cbi-section .cbi-value:last-child{border-bottom:0}',
-			'.wrtbox-core-settings .cbi-value-title{width:230px;flex-shrink:0;padding-top:8px;font-weight:600;color:var(--text,#e8eaf0)}',
+			'.wrtbox-core-settings .cbi-value-title{width:230px;flex-shrink:0;padding-top:8px;font-weight:600;color:var(--text-strong,var(--text-color,#e6e6e6))}',
 			'.wrtbox-core-settings .cbi-value-field{flex:1;min-width:0}',
-			'.wrtbox-core-settings .cbi-value-description,.wrtbox-core-settings .cbi-value-description small{color:var(--text-muted,#9ba3b4);line-height:1.55}',
-			'.wrtbox-core-settings .cbi-input-text,.wrtbox-core-settings .cbi-input-select{max-width:520px;min-height:40px;padding:8px 12px;border:1px solid var(--border,#3a3f4b);border-radius:9px;background:var(--bg-input,#191b20);color:var(--text,#e8eaf0)}',
-			'.wrtbox-core-settings .cbi-button{min-height:38px;padding:8px 15px;border-radius:9px;font-weight:600;transition:transform .15s ease,filter .15s ease}',
+			'.wrtbox-core-settings .cbi-value-description,.wrtbox-core-settings .cbi-value-description small{color:var(--muted-text,#adb5bd);line-height:1.55}',
+			'.wrtbox-core-settings .cbi-input-text,.wrtbox-core-settings .cbi-input-select{max-width:520px;min-height:40px;padding:8px 12px;border:1px solid var(--control-border,var(--border-color,#808080));border-radius:var(--radius-control,6px);background:var(--input-bg,var(--surface-inset,#1e1e1e));color:var(--text-strong,var(--text-color,#ccc))}',
+			'.wrtbox-core-settings .cbi-button{transition:transform .15s ease,filter .15s ease}',
 			'.wrtbox-core-settings .cbi-button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}',
 			'.wrtbox-core-settings .cbi-button-apply,.wrtbox-core-settings .cbi-button-action{background:#586fe5;border-color:#586fe5}',
 			'.wrtbox-core-actions{display:grid;gap:12px;width:100%}.wrtbox-button-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}',
 			'.wrtbox-result{font-size:13px;line-height:1.6;color:var(--text-muted,#a4aaba);overflow-wrap:anywhere}.wrtbox-result.is-error{color:#f07878}',
 			'.wrtbox-release-badge{display:inline-flex;margin-left:9px;padding:3px 9px;border-radius:999px;background:#218652;color:#fff;font-size:11px;font-weight:700}.wrtbox-release-badge.is-testing{background:#bf741f}.wrtbox-asset-name{margin-left:10px;opacity:.75}',
-			'.wrtbox-progress{padding:12px 14px;border:1px solid var(--border,#363a45);border-radius:10px;background:rgba(127,140,170,.06)}.wrtbox-progress-track{height:8px;overflow:hidden;border-radius:99px;background:rgba(127,140,170,.18)}.wrtbox-progress-bar{height:100%;transition:width .3s ease}.wrtbox-progress-message{margin-top:8px;font-size:12px;overflow-wrap:anywhere}',
+			'.wrtbox-progress{padding:12px 14px;border:1px solid var(--border-color,#3c3c3c);border-radius:var(--radius-panel,10px);background:var(--surface-muted,#2d2d2d)}.wrtbox-progress-track{height:8px;overflow:hidden;border-radius:var(--radius-pill,99px);background:var(--progress-bg,#3c3c3c)}.wrtbox-progress-bar{height:100%;transition:width .3s ease}.wrtbox-progress-message{margin-top:8px;font-size:12px;overflow-wrap:anywhere}',
 			'.wrtbox-cdn-best{margin-bottom:8px;color:#44c783;font-weight:700}.wrtbox-cdn-list{display:flex;flex-wrap:wrap;gap:7px}.wrtbox-cdn-pill{padding:4px 9px;border-radius:999px;background:#343b4b;color:#e8eaf0;font-size:11px}.wrtbox-cdn-pill.is-best{background:#218652}.wrtbox-cdn-pill.is-failed{opacity:.55}',
 			'@media(max-width:720px){.wrtbox-core-settings .cbi-section .cbi-value{flex-direction:column;gap:8px;padding:16px}.wrtbox-core-settings .cbi-value-title{width:auto;padding-top:0}.wrtbox-core-settings .cbi-section h3{padding:17px 16px}.wrtbox-button-row .cbi-button{flex:1 1 auto}}'
 		].join('\n'));
 
 		/* form.Map.render() is asynchronous; wait for its DOM before building the view. */
 		return m.render().then(function(formEl) {
-			return E('div', { 'class': 'wrtbox-core-settings' }, [style, formEl]);
+			return E('div', { 'class': 'wrtbox-core-settings' }, [
+				style,
+				E('link', { 'rel': 'stylesheet', 'href': L.resource('view/wrtbox/common.css') }),
+				formEl
+			]);
 		});
 	},
 

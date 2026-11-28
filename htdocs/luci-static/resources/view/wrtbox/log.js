@@ -42,15 +42,16 @@ return view.extend({
 
 		var style = E('style', {}, [
 			'.wrtbox-log-page{margin:0}',
-			'.wrtbox-log-page .wrtbox-log-card{margin:0;border-radius:14px;border:1px solid var(--border-color,var(--border,#dfe3e8));overflow:hidden;background:var(--card-bg,var(--background-color,#fff));box-shadow:var(--box-shadow,0 2px 12px rgba(0,0,0,.06))}',
-			'.wrtbox-log-page .wrtbox-log-toolbar{display:flex;align-items:center;gap:10px;min-height:72px;padding:16px 20px;border-bottom:1px solid var(--border-color,var(--border,#dfe3e8));background:var(--header-bg,transparent)}',
+			'.wrtbox-log-page .wrtbox-log-card{margin:0;border-radius:var(--radius-card,12px);border:1px solid var(--border-color,#3c3c3c);overflow:hidden;background:var(--surface-color,#252526);box-shadow:var(--section-shadow,0 0 0.5rem rgba(0,0,0,.35))}',
+			'.wrtbox-log-page .wrtbox-log-toolbar{display:flex;align-items:center;gap:10px;min-height:72px;padding:16px 20px;border-bottom:1px solid var(--border-color,#3c3c3c);background:var(--surface-muted,#2d2d2d)}',
 			'.wrtbox-log-page .cbi-input-select{min-width:180px;height:38px;margin:0}',
-			'.wrtbox-log-page .cbi-button{min-height:38px;margin:0;border-radius:9px}',
-			'.wrtbox-log-page .wrtbox-log-viewer{display:block;width:100%;height:480px;box-sizing:border-box;margin:0;padding:18px 20px;overflow:auto;border:0;border-radius:0;background:var(--body-bg,var(--background-color-1,#17191d));color:var(--text-color,#e6e8ec);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-all}',
+			'.wrtbox-log-page .cbi-button{margin:0}',
+			'.wrtbox-log-page .wrtbox-log-viewer{display:block;width:100%;height:480px;box-sizing:border-box;margin:0;padding:18px 20px;overflow:auto;border:0;border-radius:0;background:var(--surface-inset,#1e1e1e);color:var(--log-text,var(--text-color,#ccc));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-all}',
 			'@media(max-width:680px){.wrtbox-log-page .wrtbox-log-toolbar{flex-wrap:wrap;padding:14px 16px}.wrtbox-log-page .cbi-input-select{width:100%}.wrtbox-log-page .wrtbox-log-viewer{height:420px;padding:14px 16px}}'
 		].join('\n'));
 
 		return E('div', { 'class': 'wrtbox-log-page' }, [style,
+			E('link', { 'rel': 'stylesheet', 'href': L.resource('view/wrtbox/common.css') }),
 			E('div', { 'class': 'wrtbox-log-card' }, [
 				E('div', { 'class': 'wrtbox-log-toolbar' }, [typeSelect,
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-action', 'click': function() { self.refreshLogs(); } }, _('Refresh')), clearBtn]),

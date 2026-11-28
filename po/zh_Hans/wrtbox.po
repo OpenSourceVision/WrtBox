@@ -380,3 +380,18 @@ msgstr "订阅链接必须以 http:// 或 https:// 开头"
 
 msgid "Please upload or enter sing-box JSON content."
 msgstr "请上传或输入 sing-box JSON 配置内容。"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "RAM: %s"
+msgstr "内存：%s"
+
+msgid "System Architecture"
+msgstr "系统架构"
+
+msgid "Free: %s"
+msgstr "可用：%s"
+
+msgid "Processing..."
+msgstr "处理中..."
