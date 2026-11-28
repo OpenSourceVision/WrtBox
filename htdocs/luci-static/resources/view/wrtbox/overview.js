@@ -62,6 +62,7 @@ return view.extend({
 	serviceBusy: false,
 	serviceAction: null,
 	serviceBtns: null,
+	currentStatus: null,
 
 	load: function() {
 		return callGetStatus();
@@ -102,6 +103,13 @@ return view.extend({
 	handleServiceAction: function(action) {
 		var self = this;
 		if (this.serviceBusy) return;
+		if (action === 'start' || action === 'restart') {
+			var startError = this.getStartError();
+			if (startError) {
+				ui.addNotification(null, E('p', {}, startError), 'error');
+				return;
+			}
+		}
 		this.serviceBusy = true;
 		this.serviceAction = action;
 		this.setButtonsLoading(action);
@@ -124,6 +132,7 @@ return view.extend({
 				if (!self.serviceAction) return;
 				if (++attempts >= 30) {
 					self.serviceAction = null;
+					ui.addNotification(null, E('p', {}, _('Service did not reach the requested state. Check the system log.')), 'error');
 					return self.refreshStatus();
 				}
 				return new Promise(function(resolve) { setTimeout(resolve, 500); }).then(waitForServiceState);
@@ -131,7 +140,15 @@ return view.extend({
 		}
 
 		return callServiceAction(action).then(function(res) {
-			if (!res || !res.ok) throw new Error((res && res.error) || _('Failed'));
+			if (!res || !res.ok) {
+				var errors = {
+					core_missing: _('Core binary is missing or not executable. Install it first.'),
+					config_missing: _('No configuration is available. Select or add a profile first.'),
+					service_start_failed: _('The service failed to start. Check the system log.'),
+					service_action_failed: _('The service action failed. Check the system log.')
+				};
+				throw new Error((res && errors[res.error]) || (res && res.error) || _('Failed'));
+			}
 			return waitForServiceState();
 		}).catch(function(err) {
 			self.serviceAction = null;
@@ -151,6 +168,7 @@ return view.extend({
 	renderOverviewContent: function(st, pendingAction) {
 		var self = this;
 		if (!this.overviewContainerEl) return;
+		this.currentStatus = st;
 
 		var panelUrl = buildPanelUrl(st);
 		this.currentPanelUrl = panelUrl;
@@ -227,6 +245,15 @@ return view.extend({
 		this.overviewContainerEl.innerHTML = '';
 		this.overviewContainerEl.appendChild(heroBar);
 		this.overviewContainerEl.appendChild(gridEl);
+	},
+
+	getStartError: function() {
+		var st = this.currentStatus || {};
+		if (!st.core_exists && (st.core_path || '').indexOf('/tmp/') !== 0)
+			return _('Core binary is missing or not executable. Install it first.');
+		if (!st.config_available)
+			return _('No configuration is available. Select or add a profile first.');
+		return null;
 	},
 
 	refreshStatus: function() {

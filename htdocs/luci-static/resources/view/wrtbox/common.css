@@ -33,7 +33,7 @@
 	display: flex;
 	align-items: center;
 	box-sizing: border-box;
-	min-height: 72px;
+	min-height: 64px;
 	margin: 0;
 	padding: 16px 24px;
 	border: 1px solid var(--wb-border);
@@ -213,12 +213,24 @@
 }
 
 .wrtbox-core-settings .cbi-value-title {
+	display: block;
 	width: auto;
 	padding: 0;
+	float: none;
+	text-align: left;
 }
 
 .wrtbox-core-settings .cbi-value-field {
+	display: block;
 	width: 100%;
+	min-width: 0;
+	float: none;
+}
+
+.wrtbox-core-settings .cbi-value-description {
+	width: 100%;
+	margin: 0;
+	float: none;
 }
 
 .wrtbox-core-settings .cbi-section .cbi-value:has(.wrtbox-core-actions) {
@@ -339,8 +351,8 @@
 	.wrtbox-core-settings > .page-title-bar,
 	.wrtbox-page > .page-title-bar,
 	.wrtbox-log-page > .page-title-bar {
-		min-height: 64px;
-		padding: 14px 16px;
+		min-height: 56px;
+		padding: 12px 16px;
 	}
 
 	.wrtbox-core-settings .cbi-section {
