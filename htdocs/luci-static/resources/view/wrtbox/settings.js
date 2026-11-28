@@ -82,7 +82,7 @@ return view.extend({
 		var task = (data && data[1]) || {};
 		var m, s, o;
 
-		m = new form.Map('wrtbox', _('Core'));
+		m = new form.Map('wrtbox');
 		this.mapObj = m;
 
 		s = m.section(form.NamedSection, 'main', 'main', _('Core Settings'));

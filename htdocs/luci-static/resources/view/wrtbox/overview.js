@@ -54,56 +54,15 @@ function buildPanelUrl(st) {
 	return 'http://' + window.location.hostname + ':9191/dashboard/#/groups';
 }
 
-function getPanelHint(st) {
-	var sum = st && st.active_summary;
-	if (sum && sum.api_port) {
-		var rawApiHost = (sum.api_host || '').trim();
-		if (rawApiHost === '127.0.0.1') {
-			return { text: _('Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access'), color: '#e67e22' };
-		}
-		if (!st.running) {
-			return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
-		}
-		return null;
-	}
-	if (sum && sum.clash_port) {
-		var rawHost = (sum.clash_host || '').trim();
-		if (rawHost === '127.0.0.1') {
-			return { text: _('Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access'), color: '#e67e22' };
-		}
-		if (!st.running) {
-			return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
-		}
-		return null;
-	}
-	if (!st || !st.running) {
-		return { text: _('Service is stopped. Start the service before opening the panel.'), color: '' };
-	}
-	return { text: _('No panel config detected in profile; using official panel by default.'), color: '' };
-}
-
 return view.extend({
-	statusBodyEl: null,
+	overviewContainerEl: null,
 	panelBtnEl: null,
-	actionMsgEl: null,
 	currentPanelUrl: '',
 	serviceBusy: false,
 	serviceBtns: null,
 
 	load: function() {
 		return callGetStatus();
-	},
-
-	setActionMsg: function(text, isError) {
-		if (!this.actionMsgEl) return;
-		if (!text) {
-			this.actionMsgEl.style.display = 'none';
-			this.actionMsgEl.textContent = '';
-			return;
-		}
-		this.actionMsgEl.style.display = 'inline-block';
-		this.actionMsgEl.style.color = isError ? '#c0392b' : '#27ae60';
-		this.actionMsgEl.textContent = text;
 	},
 
 	setButtonsLoading: function(activeAction) {
@@ -142,48 +101,33 @@ return view.extend({
 		var self = this;
 		if (this.serviceBusy) return;
 		this.serviceBusy = true;
-		this.setActionMsg('');
 		this.setButtonsLoading(action);
 
+		// Instantly update UI status to busy state
+		var heroBar = document.getElementById('ov-hero-bar');
+		var statusLine = document.getElementById('ov-service-status-line');
+		if (heroBar && statusLine) {
+			var busyLabels = { start: _('Starting...'), stop: _('Stopping...'), restart: _('Restarting...') };
+			heroBar.classList.remove('is-stopped');
+			heroBar.classList.add('is-busy');
+			statusLine.innerHTML = '';
+			statusLine.appendChild(E('span', { 'class': 'ov-dot' }));
+			statusLine.appendChild(E('span', { 'class': 'ov-status-text', 'style': 'color:#f39c12;' }, busyLabels[action] || _('Processing...')));
+		}
+
 		return callServiceAction(action).then(function(res) {
-			if (!res || !res.ok) {
-				self.setActionMsg(_('Action "%s" failed: %s').format(action, (res && res.error) || 'unknown'), true);
-			} else {
-				var doneLabels = {
-					start: _('Service started.'),
-					stop: _('Service stopped.'),
-					restart: _('Service restarted.')
-				};
-				self.setActionMsg(doneLabels[action] || _('Done.'), false);
-			}
 			return self.refreshStatus();
 		}).catch(function(err) {
-			self.setActionMsg(_('RPC error: %s').format(err && err.message ? err.message : (err || 'unknown')), true);
+			// ignore or refresh
 		}).then(function() {
 			self.serviceBusy = false;
 			self.setButtonsLoading(null);
 		});
 	},
 
-	renderStatusNodes: function(st) {
-		if (!this.statusBodyEl) return;
-
-		var statusBadge = st.running
-			? E('span', { 'style': 'color:#27ae60;font-weight:bold;' }, _('Running (PID: %s, RAM: %s)').format(st.pid || '-', formatBytesKB(st.memory_kb)))
-			: E('span', { 'style': 'color:#c0392b;font-weight:bold;' }, _('Stopped'));
-
-		var coreBadge = st.core_exists
-			? E('span', { 'style': 'color:#27ae60;font-weight:bold;' }, '%s (%s)'.format(st.core_version || st.core_tag || _('Installed'), st.core_channel === 'prerelease' ? _('Testing') : _('Stable')))
-			: E('span', { 'style': 'color:#e67e22;font-weight:bold;' }, _('Not Installed'));
-
-		var modesEl = E('span', {}, '-');
-		if (st.active_summary && st.active_summary.modes && st.active_summary.modes.length > 0) {
-			modesEl = E('span', {}, st.active_summary.modes.map(function(m) {
-				return E('span', {
-					'style': 'display:inline-block;background:#34495e;color:#fff;padding:2px 8px;border-radius:3px;font-size:12px;margin-right:6px;'
-				}, m);
-			}));
-		}
+	renderOverviewContent: function(st) {
+		var self = this;
+		if (!this.overviewContainerEl) return;
 
 		var panelUrl = buildPanelUrl(st);
 		this.currentPanelUrl = panelUrl;
@@ -191,43 +135,79 @@ return view.extend({
 			this.panelBtnEl.href = panelUrl || '#';
 		}
 
-		var hint = getPanelHint(st);
-		var panelCellChildren = [
-			E('code', { 'style': 'font-size:13px;word-break:break-all;user-select:all;' }, panelUrl)
-		];
-		if (hint) {
-			panelCellChildren.push(E('div', {
-				'style': 'font-size:12px;margin-top:3px;' + (hint.color ? ('color:' + hint.color + ';') : 'opacity:0.75;')
-			}, hint.text));
+		var isRunning = !!st.running;
+		var pid = st.pid;
+		var mem = formatBytesKB(st.memory_kb);
+
+		var statusDot = E('span', { 'class': 'ov-dot' });
+		var statusText = isRunning ? _('Running') : _('Stopped');
+		var statusTextColor = isRunning ? '#2ecc71' : '#e74c3c';
+		var statusChildren = [statusDot, E('span', { 'class': 'ov-status-text', 'style': 'color:' + statusTextColor + ';' }, statusText)];
+		if (isRunning && pid) {
+			statusChildren.push(E('span', { 'class': 'ov-meta-pill' }, 'PID ' + pid));
+			statusChildren.push(E('span', { 'class': 'ov-meta-pill' }, _('RAM: %s').format(mem)));
 		}
 
-		this.statusBodyEl.innerHTML = '';
+		var heroBar = E('div', {
+			'id': 'ov-hero-bar',
+			'class': 'ov-hero' + (isRunning ? '' : ' is-stopped')
+		}, [
+			E('div', { 'class': 'ov-hero-left' }, [
+				E('div', { 'id': 'ov-service-status-line', 'class': 'ov-status-line' }, statusChildren)
+			]),
+			E('div', { 'class': 'ov-actions' }, [
+				this.serviceBtns.start,
+				this.serviceBtns.stop,
+				this.serviceBtns.restart,
+				this.panelBtnEl
+			])
+		]);
 
-		var rows = [
-			[_('Service Status'), statusBadge],
-			[_('Core Version'), E('div', {}, [
-				coreBadge,
-				E('div', { 'style': 'font-size:12px;opacity:0.8;margin-top:2px;' },
-					'%s | %s: %s | %s: %s'.format(st.core_path, _('Arch'), st.arch || '-', _('Free'), formatBytesKB(st.free_kb)))
-			])],
-			[_('Profile'), st.active_profile_name ? E('strong', {}, st.active_profile_name) : E('em', {}, _('None'))],
-			[_('Inbounds'), modesEl],
-			[_('Panel URL'), E('div', {}, panelCellChildren)]
-		];
+		var coreVersionHtml = st.core_exists
+			? E('div', { 'style': 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+				E('span', { 'style': 'color:#2ecc71;' }, st.core_version || st.core_tag || _('Installed')),
+				st.core_channel === 'prerelease'
+					? E('span', { 'class': 'badge badge-orange', 'style': 'margin:0;' }, _('Testing'))
+					: E('span', { 'class': 'badge badge-green', 'style': 'margin:0;' }, _('Stable'))
+			])
+			: E('span', { 'style': 'color:#e67e22;' }, _('Not Installed'));
 
-		var self = this;
-		rows.forEach(function(r) {
-			self.statusBodyEl.appendChild(E('tr', { 'class': 'tr' }, [
-				E('td', { 'class': 'td left', 'style': 'width:28%;font-weight:bold;' }, r[0]),
-				E('td', { 'class': 'td left' }, r[1])
-			]));
-		});
+		var modesEl = E('span', {}, '-');
+		if (st.active_summary && st.active_summary.modes && st.active_summary.modes.length > 0) {
+			modesEl = E('div', { 'class': 'ov-chip-row' }, st.active_summary.modes.map(function(m) {
+				return E('span', { 'class': 'ov-chip' }, m);
+			}));
+		}
+
+		var gridEl = E('div', { 'class': 'ov-grid' }, [
+			E('div', { 'class': 'ov-cell' }, [
+				E('div', { 'class': 'ov-cell-label' }, _('Core Version')),
+				coreVersionHtml
+			]),
+			E('div', { 'class': 'ov-cell' }, [
+				E('div', { 'class': 'ov-cell-label' }, _('System Architecture')),
+				E('div', { 'class': 'ov-cell-value' }, st.arch || '-'),
+				E('div', { 'class': 'ov-cell-sub' }, _('Free: %s').format(formatBytesKB(st.free_kb)))
+			]),
+			E('div', { 'class': 'ov-cell' }, [
+				E('div', { 'class': 'ov-cell-label' }, _('Profile')),
+				E('div', { 'class': 'ov-cell-value' }, st.active_profile_name ? st.active_profile_name : E('em', {}, _('None')))
+			]),
+			E('div', { 'class': 'ov-cell' }, [
+				E('div', { 'class': 'ov-cell-label' }, _('Inbounds')),
+				modesEl
+			])
+		]);
+
+		this.overviewContainerEl.innerHTML = '';
+		this.overviewContainerEl.appendChild(heroBar);
+		this.overviewContainerEl.appendChild(gridEl);
 	},
 
 	refreshStatus: function() {
 		var self = this;
 		return callGetStatus().then(function(st) {
-			self.renderStatusNodes(st);
+			self.renderOverviewContent(st || {});
 		});
 	},
 
@@ -240,11 +220,34 @@ return view.extend({
 			'.wrtbox-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; transition: transform 0.12s ease, opacity 0.15s ease; }',
 			'.wrtbox-btn:active:not(:disabled) { transform: scale(0.95); }',
 			'.wrtbox-btn.is-loading { opacity:0.88; cursor:wait; }',
-			'.wrtbox-spinner { width:12px; height:12px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; display:inline-block; animation:wrtbox-spin 0.7s linear infinite; }'
+			'.wrtbox-spinner { width:12px; height:12px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; display:inline-block; animation:wrtbox-spin 0.7s linear infinite; }',
+			'.ov-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--border, #33363f); background: linear-gradient(135deg, rgba(39, 174, 96, 0.08), rgba(94, 114, 228, 0.04)); }',
+			'.ov-hero.is-stopped { background: linear-gradient(135deg, rgba(217, 83, 79, 0.08), transparent); }',
+			'.ov-hero.is-busy { background: linear-gradient(135deg, rgba(230, 126, 34, 0.10), transparent); }',
+			'.ov-hero-left { display: flex; flex-direction: column; gap: 6px; }',
+			'.ov-status-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }',
+			'.ov-dot { width: 10px; height: 10px; border-radius: 50%; background: #27ae60; box-shadow: 0 0 0 4px rgba(39, 174, 96, 0.2); flex-shrink: 0; }',
+			'.ov-hero.is-stopped .ov-dot { background: #d9534f; box-shadow: 0 0 0 4px rgba(217, 83, 79, 0.2); }',
+			'.ov-hero.is-busy .ov-dot { background: #e67e22; box-shadow: 0 0 0 4px rgba(230, 126, 34, 0.22); }',
+			'.ov-status-text { font-size: 18px; font-weight: 700; color: #2ecc71; }',
+			'.ov-hero.is-stopped .ov-status-text { color: #e74c3c; }',
+			'.ov-hero.is-busy .ov-status-text { color: #f39c12; }',
+			'.ov-meta-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border, #33363f); color: #9aa0aa; }',
+			'.ov-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }',
+			'.ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }',
+			'.ov-cell { padding: 16px 20px; border-bottom: 1px solid var(--border, #33363f); border-right: 1px solid var(--border, #33363f); display: flex; flex-direction: column; gap: 8px; }',
+			'.ov-cell:nth-child(2n) { border-right: none; }',
+			'.ov-cell:nth-last-child(-n+2) { border-bottom: none; }',
+			'.ov-cell-label { font-size: 12px; font-weight: 600; color: #9aa0aa; }',
+			'.ov-cell-value { font-size: 15px; font-weight: 600; color: #e4e6eb; word-break: break-word; }',
+			'.ov-cell-sub { font-size: 12px; color: #9aa0aa; line-height: 1.45; }',
+			'.ov-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }',
+			'.ov-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 5px; font-size: 12px; font-weight: 500; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; background: rgba(94, 114, 228, 0.14); border: 1px solid rgba(94, 114, 228, 0.28); color: #c9d2ff; }',
+			'.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 500; color: #fff; }',
+			'.badge-green { background: #27ae60; }',
+			'.badge-orange { background: #e67e22; }',
+			'@media (max-width: 720px) { .ov-grid { grid-template-columns: 1fr; } .ov-cell { border-right: none; border-bottom: 1px solid var(--border, #33363f) !important; } .ov-cell:last-child { border-bottom: none !important; } }'
 		].join('\n'));
-
-		this.statusBodyEl = E('tbody', {});
-		this.actionMsgEl = E('span', { 'style': 'display:none;font-size:13px;font-weight:normal;' });
 
 		this.serviceBtns = {
 			start: E('button', {
@@ -283,11 +286,9 @@ return view.extend({
 			}
 		}, _('Open Panel'));
 
-		var statusTableEl = E('table', { 'class': 'table', 'id': 'wrtbox-status-table' }, [
-			this.statusBodyEl
-		]);
+		this.overviewContainerEl = E('div', { 'class': 'cbi-section' }, []);
 
-		this.renderStatusNodes(st);
+		this.renderOverviewContent(st);
 
 		poll.add(function() {
 			return self.refreshStatus();
@@ -295,21 +296,8 @@ return view.extend({
 
 		return E('div', { 'class': 'cbi-map' }, [
 			styleEl,
-			E('h2', {}, 'WrtBox'),
-
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', { 'style': 'display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;' }, [
-					E('span', {}, _('Status')),
-					this.actionMsgEl
-				]),
-				statusTableEl,
-				E('div', { 'class': 'cbi-page-actions', 'style': 'margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;' }, [
-					this.serviceBtns.start,
-					this.serviceBtns.stop,
-					this.serviceBtns.restart,
-					this.panelBtnEl
-				])
-			])
+			E('h2', { 'class': 'page-title-bar' }, _('Status')),
+			this.overviewContainerEl
 		]);
 	},
 

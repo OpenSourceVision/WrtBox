@@ -388,8 +388,9 @@ return view.extend({
 
 		var subCronRowEl = null;
 		var subAutoEl = E('input', {
+			'id': 'wrtbox-sub-auto-update',
 			'type': 'checkbox',
-			'checked': subSettings.auto_update ? '' : null,
+			'checked': subSettings.auto_update ? 'checked' : null,
 			'change': function() {
 				if (subCronRowEl) {
 					subCronRowEl.style.display = subAutoEl.checked ? '' : 'none';
@@ -398,6 +399,7 @@ return view.extend({
 		});
 
 		var subCronEl = E('input', {
+			'id': 'wrtbox-sub-cron',
 			'type': 'text',
 			'class': 'cbi-input-text',
 			'value': subSettings.cron || '0 5 * * *',
@@ -405,6 +407,7 @@ return view.extend({
 		});
 
 		var subUaEl = E('input', {
+			'id': 'wrtbox-sub-ua',
 			'type': 'text',
 			'class': 'cbi-input-text',
 			'value': subSettings.user_agent || 'sing-box',
@@ -455,13 +458,11 @@ return view.extend({
 			'class': 'cbi-value',
 			'style': subSettings.auto_update ? '' : 'display:none;'
 		}, [
-			E('label', { 'class': 'cbi-value-title' }, _('Cron Schedule')),
+			E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-cron' }, _('Cron Schedule')),
 			E('div', { 'class': 'cbi-value-field' }, [subCronEl])
 		]);
 
 		return E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, _('Subscriptions')),
-
 			E('div', { 'style': 'margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;' }, [
 				E('button', {
 					'type': 'button',
@@ -488,7 +489,8 @@ return view.extend({
 						E('th', { 'class': 'th left' }, _('Name')),
 						E('th', { 'class': 'th left' }, _('Type')),
 						E('th', { 'class': 'th left' }, _('Inbounds')),
-						E('th', { 'class': 'th left' }, _('Size / Updated')),
+						E('th', { 'class': 'th left' }, _('Size')),
+						E('th', { 'class': 'th left' }, _('Updated')),
 						E('th', { 'class': 'th center' }, _('Status')),
 						E('th', { 'class': 'th right' }, _('Actions'))
 					]),
@@ -499,14 +501,17 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Subscription Settings')),
 				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, _('Auto-Update Subscriptions')),
+					E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-auto-update' }, _('Auto-Update Subscriptions')),
 					E('div', { 'class': 'cbi-value-field' }, [
-						E('div', { 'class': 'cbi-checkbox' }, [subAutoEl])
+						E('div', { 'class': 'cbi-checkbox' }, [
+							subAutoEl,
+							E('label', { 'for': 'wrtbox-sub-auto-update' })
+						])
 					])
 				]),
 				subCronRowEl,
 				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, _('User-Agent')),
+					E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-ua' }, _('User-Agent')),
 					E('div', { 'class': 'cbi-value-field' }, [subUaEl])
 				]),
 				E('div', { 'class': 'cbi-value' }, [

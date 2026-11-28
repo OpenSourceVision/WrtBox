@@ -58,7 +58,6 @@ return view.extend({
 		}, 4);
 
 		return E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, _('Logs')),
 			E('div', { 'style': 'margin-bottom:10px;display:flex;gap:8px;align-items:center;' }, [
 				E('select', {
 					'class': 'cbi-input-select',

@@ -16,7 +16,7 @@ msgid "Logs"
 msgstr "日志"
 
 msgid "Status"
-msgstr "运行状态"
+msgstr "状态"
 
 msgid "Service"
 msgstr "服务"
@@ -213,8 +213,11 @@ msgstr "名称"
 msgid "Type"
 msgstr "类型"
 
-msgid "Size / Updated"
-msgstr "大小 / 更新时间"
+msgid "Size"
+msgstr "大小"
+
+msgid "Updated"
+msgstr "更新时间"
 
 msgid "Actions"
 msgstr "操作"
@@ -344,3 +347,36 @@ msgstr "最快节点：%s (%d ms，共 %d/%d 个可用)"
 
 msgid "All CDN nodes failed or timed out"
 msgstr "所有 CDN 节点均连接失败或超时"
+
+msgid "Fetching \"%s\"..."
+msgstr "正在拉取“%s”..."
+
+msgid "Updating \"%s\"..."
+msgstr "正在更新“%s”..."
+
+msgid "Fetch failed: %s"
+msgstr "拉取失败：%s"
+
+msgid "Update failed: %s"
+msgstr "更新失败：%s"
+
+msgid "Activation failed: %s"
+msgstr "激活失败：%s"
+
+msgid "Save failed: %s"
+msgstr "保存失败：%s"
+
+msgid "Invalid JSON: %s"
+msgstr "JSON 格式无效：%s"
+
+msgid "Invalid JSON syntax: %s"
+msgstr "JSON 语法错误：%s"
+
+msgid "Please enter a profile name."
+msgstr "请输入配置名称。"
+
+msgid "Subscription URL must start with http:// or https://"
+msgstr "订阅链接必须以 http:// 或 https:// 开头"
+
+msgid "Please upload or enter sing-box JSON content."
+msgstr "请上传或输入 sing-box JSON 配置内容。"
