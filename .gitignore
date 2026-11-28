@@ -1,0 +1,11 @@
+*.apk
+*.ipk
+*.tar.gz
+*.tar.zst
+*.tar.xz
+.DS_Store
+sdk/
+tmp/
+dist/
+build/
+node_modules/

@@ -1,0 +1,304 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_Hans\n"
+
+msgid "WRTBox"
+msgstr "WRTBox"
+
+msgid "Overview"
+msgstr "状态概览"
+
+msgid "Settings"
+msgstr "基本设置"
+
+msgid "Profiles & Subscriptions"
+msgstr "配置与订阅"
+
+msgid "Logs"
+msgstr "运行日志"
+
+msgid "WRTBox - sing-box Community Edition"
+msgstr "WRTBox - sing-box 社区版管理器"
+
+msgid "Manages independent reF1nd/sing-box-releases core binaries, CDN acceleration, and sing-box JSON configurations."
+msgstr "独立目录管理 reF1nd/sing-box-releases 社区版内核、GitHub CDN 加速下载及 sing-box JSON 订阅配置热重载。"
+
+msgid "Running Status"
+msgstr "运行状态"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Core Update (reF1nd/sing-box-releases)"
+msgstr "内核管理 (reF1nd/sing-box-releases)"
+
+msgid "Release Channel"
+msgstr "更新频道"
+
+msgid "Stable Release"
+msgstr "正式版 (Stable)"
+
+msgid "Testing / Pre-release"
+msgstr "测试版 (Pre-release)"
+
+msgid "Check Update"
+msgstr "检查更新"
+
+msgid "Update Core Now"
+msgstr "立即更新内核"
+
+msgid "Download & Install Core"
+msgstr "下载并安装内核"
+
+msgid "Update Info"
+msgstr "版本信息"
+
+msgid "Click \"Check Update\" to query the latest version via GitHub / CDN."
+msgstr "点击“检查更新”通过 GitHub / CDN 查询最新社区版内核。"
+
+msgid "Service Status"
+msgstr "服务状态"
+
+msgid "Core Binary"
+msgstr "内核状态"
+
+msgid "Active Profile"
+msgstr "当前配置"
+
+msgid "Detected Modes"
+msgstr "识别到的模式"
+
+msgid "Outbounds / Rule-Sets"
+msgstr "出站数 / 规则集数"
+
+msgid "Running (PID: %s, RAM: %s)"
+msgstr "运行中 (PID: %s, 内存: %s)"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "Not Installed"
+msgstr "未安装"
+
+msgid "None selected"
+msgstr "未选择配置"
+
+msgid "Testing"
+msgstr "测试版"
+
+msgid "Stable"
+msgstr "正式版"
+
+msgid "Open Clash UI (:%d)"
+msgstr "打开 Clash 面板 (:%d)"
+
+msgid "Checking reF1nd/sing-box-releases..."
+msgstr "正在查询 reF1nd/sing-box-releases..."
+
+msgid "Latest Release: "
+msgstr "最新版本："
+
+msgid "Install / Update (%s)"
+msgstr "安装 / 更新 (%s)"
+
+msgid "WRTBox Settings"
+msgstr "WRTBox 设置"
+
+msgid "Configure independent core installation path, release channel, GitHub CDN acceleration, and runtime options."
+msgstr "配置独立内核路径、更新频道、GitHub CDN 加速与运行时增强选项。"
+
+msgid "General & Runtime"
+msgstr "常规与运行时"
+
+msgid "General"
+msgstr "基本设置"
+
+msgid "Core & Channel"
+msgstr "内核与频道"
+
+msgid "GitHub CDN"
+msgstr "CDN 加速"
+
+msgid "Subscription"
+msgstr "订阅设置"
+
+msgid "Enable Service"
+msgstr "启用服务"
+
+msgid "Auto-Allow TUN Interface in Firewall (fw4)"
+msgstr "自动在防火墙 (fw4) 中放行 TUN 网卡"
+
+msgid "When the active sing-box JSON includes a tun inbound, automatically add accept rules in an isolated nftables table (inet wrtbox_tun). Other inbound modes are left untouched."
+msgstr "当激活的 sing-box JSON 配置包含 tun 入站时，自动在独立 nftables 表（inet wrtbox_tun）中放行该网卡流量，不干涉其他入站模式。"
+
+msgid "Accelerate GitHub URLs Inside Config"
+msgstr "自动加速配置内的 GitHub 资源链接"
+
+msgid "Automatically apply the configured CDN prefix to github.com / raw.githubusercontent.com URLs inside rule_set, outbound_providers, and external_ui_download_url when activating a profile."
+msgstr "激活配置时，自动为配置中 rule_set、outbound_providers 及 external_ui_download_url 内的 GitHub 链接套用当前 CDN 加速。"
+
+msgid "Inject Clash API if Missing"
+msgstr "缺失 Clash API 时自动注入"
+
+msgid "Automatically inject experimental.clash_api when the active JSON configuration does not define one."
+msgstr "当激活的 JSON 配置未包含 experimental.clash_api 时自动注入本地控制端。"
+
+msgid "Clash API Port"
+msgstr "Clash API 端口"
+
+msgid "Clash API Secret"
+msgstr "Clash API 密钥"
+
+msgid "Independent Core Binary Path"
+msgstr "独立内核安装路径"
+
+msgid "Path where the community sing-box binary is stored. Does not overwrite /usr/bin/sing-box. Use /tmp/wrtbox/sing-box on low-flash devices (auto-redownloaded on boot)."
+msgstr "社区版 sing-box 二进制独立存放路径，不会覆盖系统 /usr/bin/sing-box。小闪存设备可设为 /tmp/wrtbox/sing-box（开机联网自动重下）。"
+
+msgid "Persistent Flash"
+msgstr "持久化闪存"
+
+msgid "Volatile RAM"
+msgstr "内存临时盘"
+
+msgid "External Storage"
+msgstr "外部存储"
+
+msgid "Core Release Channel"
+msgstr "内核更新频道"
+
+msgid "Select whether core updates track stable releases or testing/alpha pre-releases from reF1nd/sing-box-releases."
+msgstr "选择跟踪 reF1nd/sing-box-releases 的正式版还是测试版（alpha/beta）。"
+
+msgid "Enable Scheduled Core Updates"
+msgstr "启用内核定时自动更新"
+
+msgid "Core Update Cron Expression"
+msgstr "内核更新 Cron 表达式"
+
+msgid "Enable GitHub CDN Acceleration"
+msgstr "启用 GitHub CDN 加速"
+
+msgid "CDN Prefix / Template URL"
+msgstr "CDN 加速前缀 / 模板地址"
+
+msgid "Fallback to Direct GitHub on CDN Failure"
+msgstr "CDN 失败时自动回退直连 GitHub"
+
+msgid "Test CDN Latency"
+msgstr "测试 CDN 连通性"
+
+msgid "Run Connectivity Test"
+msgstr "运行连通性测试"
+
+msgid "Enable Scheduled Subscription Updates"
+msgstr "启用订阅定时自动更新"
+
+msgid "Subscription Update Cron Expression"
+msgstr "订阅更新 Cron 表达式"
+
+msgid "Subscription Request User-Agent"
+msgstr "订阅请求 User-Agent"
+
+msgid "Manage local sing-box JSON files and remote sing-box JSON subscription links. Every profile is validated with sing-box check before activation or hot-reload."
+msgstr "管理本地上传的 sing-box JSON 与远程 sing-box JSON 订阅链接。每次激活或更新都会先用 sing-box check 校验通过后再热重载。"
+
+msgid "Upload / Create Local JSON"
+msgstr "上传 / 新建本地 JSON"
+
+msgid "Add JSON Subscription"
+msgstr "添加 JSON 订阅"
+
+msgid "Update All Subscriptions"
+msgstr "更新全部订阅"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Detected Modes"
+msgstr "入站模式"
+
+msgid "Size / Updated"
+msgstr "大小 / 更新时间"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Active"
+msgstr "已激活"
+
+msgid "Inactive"
+msgstr "未激活"
+
+msgid "Activate"
+msgstr "激活"
+
+msgid "Update"
+msgstr "更新"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Subscription"
+msgstr "JSON 订阅"
+
+msgid "Local JSON"
+msgstr "本地 JSON"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save & Fetch"
+msgstr "保存并拉取"
+
+msgid "Profile Name"
+msgstr "配置名称"
+
+msgid "Subscription URL (sing-box JSON)"
+msgstr "订阅链接 (sing-box JSON)"
+
+msgid "Upload JSON File"
+msgstr "上传 JSON 文件"
+
+msgid "Configuration JSON"
+msgstr "配置 JSON 内容"
+
+msgid "Format & Validate JSON"
+msgstr "格式化并校验 JSON"
+
+msgid "WRTBox Logs"
+msgstr "WRTBox 运行日志"
+
+msgid "Service Runtime Log (logread)"
+msgstr "服务运行日志 (logread)"
+
+msgid "Core & Subscription Update Log"
+msgstr "内核与订阅更新日志"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Clear Task Log"
+msgstr "清空更新日志"

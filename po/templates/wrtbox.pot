@@ -1,0 +1,200 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "WRTBox"
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Profiles & Subscriptions"
+msgstr ""
+
+msgid "Logs"
+msgstr ""
+
+msgid "WRTBox - sing-box Community Edition"
+msgstr ""
+
+msgid "Manages independent reF1nd/sing-box-releases core binaries, CDN acceleration, and sing-box JSON configurations."
+msgstr ""
+
+msgid "Running Status"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Core Update (reF1nd/sing-box-releases)"
+msgstr ""
+
+msgid "Release Channel"
+msgstr ""
+
+msgid "Stable Release"
+msgstr ""
+
+msgid "Testing / Pre-release"
+msgstr ""
+
+msgid "Check Update"
+msgstr ""
+
+msgid "Update Core Now"
+msgstr ""
+
+msgid "Download & Install Core"
+msgstr ""
+
+msgid "Update Info"
+msgstr ""
+
+msgid "Click \"Check Update\" to query the latest version via GitHub / CDN."
+msgstr ""
+
+msgid "Service Status"
+msgstr ""
+
+msgid "Core Binary"
+msgstr ""
+
+msgid "Active Profile"
+msgstr ""
+
+msgid "Detected Modes"
+msgstr ""
+
+msgid "Outbounds / Rule-Sets"
+msgstr ""
+
+msgid "Running (PID: %s, RAM: %s)"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Installed"
+msgstr ""
+
+msgid "Not Installed"
+msgstr ""
+
+msgid "None selected"
+msgstr ""
+
+msgid "Testing"
+msgstr ""
+
+msgid "Stable"
+msgstr ""
+
+msgid "Open Clash UI (:%d)"
+msgstr ""
+
+msgid "WRTBox Settings"
+msgstr ""
+
+msgid "Configure independent core installation path, release channel, GitHub CDN acceleration, and runtime options."
+msgstr ""
+
+msgid "General & Runtime"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Core & Channel"
+msgstr ""
+
+msgid "GitHub CDN"
+msgstr ""
+
+msgid "Subscription"
+msgstr ""
+
+msgid "Enable Service"
+msgstr ""
+
+msgid "Auto-Allow TUN Interface in Firewall (fw4)"
+msgstr ""
+
+msgid "Accelerate GitHub URLs Inside Config"
+msgstr ""
+
+msgid "Inject Clash API if Missing"
+msgstr ""
+
+msgid "Clash API Port"
+msgstr ""
+
+msgid "Clash API Secret"
+msgstr ""
+
+msgid "Independent Core Binary Path"
+msgstr ""
+
+msgid "Core Release Channel"
+msgstr ""
+
+msgid "Enable Scheduled Core Updates"
+msgstr ""
+
+msgid "Core Update Cron Expression"
+msgstr ""
+
+msgid "Enable GitHub CDN Acceleration"
+msgstr ""
+
+msgid "CDN Prefix / Template URL"
+msgstr ""
+
+msgid "Fallback to Direct GitHub on CDN Failure"
+msgstr ""
+
+msgid "Test CDN Latency"
+msgstr ""
+
+msgid "Run Connectivity Test"
+msgstr ""
+
+msgid "Enable Scheduled Subscription Updates"
+msgstr ""
+
+msgid "Subscription Update Cron Expression"
+msgstr ""
+
+msgid "Subscription Request User-Agent"
+msgstr ""
+
+msgid "Upload / Create Local JSON"
+msgstr ""
+
+msgid "Add JSON Subscription"
+msgstr ""
+
+msgid "Update All Subscriptions"
+msgstr ""
+
+msgid "WRTBox Logs"
+msgstr ""
+
+msgid "Service Runtime Log (logread)"
+msgstr ""
+
+msgid "Core & Subscription Update Log"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Clear Task Log"
+msgstr ""
