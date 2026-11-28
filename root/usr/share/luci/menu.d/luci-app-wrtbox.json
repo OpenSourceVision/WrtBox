@@ -1,6 +1,6 @@
 {
 	"admin/services/wrtbox": {
-		"title": "WRTBox",
+		"title": "WrtBox",
 		"order": 60,
 		"action": {
 			"type": "firstchild"
@@ -27,7 +27,7 @@
 		}
 	},
 	"admin/services/wrtbox/profiles": {
-		"title": "Profiles & Subscriptions",
+		"title": "Subscriptions",
 		"order": 3,
 		"action": {
 			"type": "view",

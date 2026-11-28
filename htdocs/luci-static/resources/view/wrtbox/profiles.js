@@ -61,13 +61,13 @@ return view.extend({
 		var isSub = (mode === 'subscription');
 		var title = existing
 			? _('Edit Profile: %s').format(existing.name)
-			: (isSub ? _('Add sing-box JSON Subscription') : _('Create / Upload sing-box JSON Profile'));
+			: (isSub ? _('Add Subscription') : _('Add Local JSON'));
 
 		var nameInput = E('input', {
 			'type': 'text',
 			'class': 'cbi-input-text',
 			'style': 'width:100%;',
-			'placeholder': _('My sing-box Config'),
+			'placeholder': _('Profile Name'),
 			'value': existing ? existing.name : ''
 		});
 
@@ -104,19 +104,19 @@ return view.extend({
 
 		var body = [
 			E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Profile Name')),
+				E('label', { 'class': 'cbi-value-title' }, _('Name')),
 				E('div', { 'class': 'cbi-value-field' }, nameInput)
 			])
 		];
 
 		if (isSub) {
 			body.push(E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Subscription URL (sing-box JSON)')),
+				E('label', { 'class': 'cbi-value-title' }, _('Subscription URL')),
 				E('div', { 'class': 'cbi-value-field' }, urlInput)
 			]));
 		} else {
 			body.push(E('div', { 'class': 'cbi-value' }, [
-				E('label', { 'class': 'cbi-value-title' }, _('Upload JSON File')),
+				E('label', { 'class': 'cbi-value-title' }, _('Upload JSON')),
 				E('div', { 'class': 'cbi-value-field' }, fileInput)
 			]));
 		}
@@ -124,7 +124,7 @@ return view.extend({
 		if (!isSub || existing) {
 			body.push(E('div', { 'style': 'margin-top:10px;' }, [
 				E('div', { 'style': 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' }, [
-					E('strong', {}, _('Configuration JSON')),
+					E('strong', {}, _('JSON Content')),
 					E('button', {
 						'class': 'cbi-button cbi-button-action',
 						'click': function() {
@@ -135,7 +135,7 @@ return view.extend({
 								ui.addNotification(null, E('p', _('Invalid JSON: %s').format(err.message)), 'warning');
 							}
 						}
-					}, _('Format & Validate JSON'))
+					}, _('Format JSON'))
 				]),
 				textArea
 			]));
@@ -185,19 +185,19 @@ return view.extend({
 						}
 						ui.hideModal();
 						if (isSub && !existing) {
-							ui.addNotification(null, E('p', _('Fetching subscription "%s"...').format(name)), 'info');
+							ui.addNotification(null, E('p', _('Fetching "%s"...').format(name)), 'info');
 							callUpdateSubscription(res.id).then(function(fres) {
 								if (fres && fres.ok) {
-									ui.addNotification(null, E('p', _('Subscription "%s" downloaded and verified.').format(name)), 'info');
+									ui.addNotification(null, E('p', _('Subscription "%s" updated.').format(name)), 'info');
 								} else {
-									ui.addNotification(null, E('p', _('Subscription fetch failed: %s').format((fres && fres.error) || 'unknown')), 'danger');
+									ui.addNotification(null, E('p', _('Fetch failed: %s').format((fres && fres.error) || 'unknown')), 'danger');
 								}
 								self.reloadList();
 							});
 						} else {
 							ui.addNotification(null, E('p', res.reloaded
-								? _('Profile saved and active service hot-reloaded.')
-								: _('Profile saved.')), 'info');
+								? _('Saved and hot-reloaded.')
+								: _('Saved.')), 'info');
 							self.reloadList();
 						}
 					});
@@ -212,15 +212,12 @@ return view.extend({
 		var self = this;
 		return callActivateProfile(p.id).then(function(res) {
 			if (!res || !res.ok) {
-				ui.addNotification(null, E('p', _('Activation failed (rolled back): %s').format((res && res.error) || 'unknown')), 'danger');
+				ui.addNotification(null, E('p', _('Activation failed: %s').format((res && res.error) || 'unknown')), 'danger');
 				return;
 			}
 			var note = res.reloaded
-				? _('Profile "%s" activated and service hot-reloaded.').format(p.name)
-				: _('Profile "%s" set as active.').format(p.name);
-			if (res.skipped_core_check) {
-				note += ' ' + _('(Core binary not installed yet; full schema check skipped.)');
-			}
+				? _('Profile "%s" activated and hot-reloaded.').format(p.name)
+				: _('Profile "%s" activated.').format(p.name);
 			ui.addNotification(null, E('p', note), 'info');
 			self.reloadList();
 		});
@@ -235,7 +232,7 @@ return view.extend({
 			} else {
 				ui.addNotification(null, E('p', id === '__all__'
 					? _('Updated %d subscription(s).').format(res.succeeded || 0)
-					: _('Subscription "%s" updated%s.').format(label, res.reloaded ? _(' & hot-reloaded') : '')), 'info');
+					: _('"%s" updated%s.').format(label, res.reloaded ? _(' & hot-reloaded') : '')), 'info');
 			}
 			self.reloadList();
 		});
@@ -243,7 +240,7 @@ return view.extend({
 
 	handleDelete: function(p) {
 		var self = this;
-		if (!confirm(_('Delete profile "%s"?').format(p.name))) return;
+		if (!confirm(_('Delete "%s"?').format(p.name))) return;
 		return callDeleteProfile(p.id).then(function() {
 			self.reloadList();
 		});
@@ -258,7 +255,7 @@ return view.extend({
 		if (!profiles || profiles.length === 0) {
 			tbody.appendChild(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td center', 'colspan': '6' },
-					E('em', {}, _('No profiles yet. Upload a sing-box JSON config or add a JSON subscription URL.')))
+					E('em', {}, _('No profiles yet.')))
 			]));
 			return;
 		}
@@ -305,7 +302,7 @@ return view.extend({
 					E('strong', {}, p.name),
 					p.url ? E('div', { 'style': 'font-size:11px;opacity:0.75;word-break:break-all;' }, p.url) : ''
 				]),
-				E('td', { 'class': 'td left' }, p.type === 'subscription' ? _('Subscription') : _('Local JSON')),
+				E('td', { 'class': 'td left' }, p.type === 'subscription' ? _('Subscription') : _('Local')),
 				E('td', { 'class': 'td left' }, modes),
 				E('td', { 'class': 'td left' }, [
 					E('div', {}, formatSize(p.size)),
@@ -322,25 +319,23 @@ return view.extend({
 		var profiles = (data && data.profiles) || [];
 
 		var viewNode = E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, _('Profiles & Subscriptions')),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('Manage local sing-box JSON files and remote sing-box JSON subscription links. Every profile is validated with sing-box check before activation or hot-reload.')),
+			E('h2', {}, _('Subscriptions')),
 
 			E('div', { 'style': 'margin-bottom:12px;' }, [
 				E('button', {
 					'class': 'cbi-button cbi-button-positive',
 					'click': function() { self.openProfileModal('local', null); }
-				}, _('Upload / Create Local JSON')),
+				}, _('Upload JSON')),
 				' ',
 				E('button', {
 					'class': 'cbi-button cbi-button-action',
 					'click': function() { self.openProfileModal('subscription', null); }
-				}, _('Add JSON Subscription')),
+				}, _('Add Subscription')),
 				' ',
 				E('button', {
 					'class': 'cbi-button cbi-button-apply',
-					'click': function() { self.handleUpdateSub('__all__', _('All Subscriptions')); }
-				}, _('Update All Subscriptions'))
+					'click': function() { self.handleUpdateSub('__all__', _('All')); }
+				}, _('Update All'))
 			]),
 
 			E('div', { 'class': 'cbi-section' }, [
@@ -348,7 +343,7 @@ return view.extend({
 					E('tr', { 'class': 'tr table-titles' }, [
 						E('th', { 'class': 'th left' }, _('Name')),
 						E('th', { 'class': 'th left' }, _('Type')),
-						E('th', { 'class': 'th left' }, _('Detected Modes')),
+						E('th', { 'class': 'th left' }, _('Inbounds')),
 						E('th', { 'class': 'th left' }, _('Size / Updated')),
 						E('th', { 'class': 'th center' }, _('Status')),
 						E('th', { 'class': 'th right' }, _('Actions'))

@@ -99,6 +99,9 @@ return {
 					core_version: coreVersion,
 					core_tag: getMainOpt(cursor, 'core_version', ''),
 					core_channel: getMainOpt(cursor, 'core_channel', 'stable'),
+					cdn_enabled: getMainOpt(cursor, 'cdn_enabled', '1') == '1',
+					cdn_url: getMainOpt(cursor, 'cdn_url', 'https://gh-proxy.com/'),
+					cdn_fallback: getMainOpt(cursor, 'cdn_fallback', '1') == '1',
 					arch: arch,
 					free_kb: freeKb,
 					active_profile: activeId,
@@ -202,6 +205,24 @@ return {
 				} catch (e) {
 					return { ok: false, error: 'CDN test failed' };
 				}
+			}
+		},
+
+		save_cdn: {
+			args: { enabled: '', url: '', fallback: '' },
+			call: function(req) {
+				let enabled = (req.args.enabled == '1' || req.args.enabled == 'true') ? '1' : '0';
+				let url = trim(req.args.url || '');
+				let fallback = (req.args.fallback == '0' || req.args.fallback == 'false') ? '0' : '1';
+				if (enabled == '1' && url != '' && !match(url, /^https?:\/\/[^\s'"]+$/)) {
+					return { ok: false, error: 'Invalid CDN URL format' };
+				}
+				let cursor = uci.cursor();
+				cursor.set('wrtbox', 'main', 'cdn_enabled', enabled);
+				if (url != '') cursor.set('wrtbox', 'main', 'cdn_url', url);
+				cursor.set('wrtbox', 'main', 'cdn_fallback', fallback);
+				cursor.commit('wrtbox');
+				return { ok: true, enabled: enabled == '1', url: url, fallback: fallback == '1' };
 			}
 		},
 

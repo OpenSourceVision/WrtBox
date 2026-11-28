@@ -38,32 +38,27 @@ function getMainOption(cursor, key, def) {
 	return (v !== null && v !== '') ? v : def;
 }
 
-function applyCdnUrl(url, cdnEnabled, cdnPrefix) {
-	if (type(url) != 'string' || url == '') return url;
-	if (cdnEnabled != '1' || !cdnPrefix) return url;
-	if (index(url, cdnPrefix) == 0) return url;
-	if (!match(url, /^https:\/\/(github\.com|raw\.githubusercontent\.com|gist\.githubusercontent\.com)\//)) {
-		return url;
-	}
-	if (index(cdnPrefix, '%s') >= 0) {
-		return replace(cdnPrefix, '%s', url);
-	}
-	if (substr(cdnPrefix, -1) == '/') {
-		return cdnPrefix + url;
-	}
-	return cdnPrefix + '/' + url;
-}
-
 function inspectConfigObj(cfg) {
 	let modes = [];
 	let tunIfaces = [];
+	let clashHost = '';
 	let clashPort = null;
-	let clashUiUrl = null;
+	let clashSecret = '';
+	let clashUi = '';
 	let ruleSets = 0;
 	let outboundsCount = 0;
 
 	if (type(cfg) != 'object') {
-		return { modes: [], tun_interfaces: [], clash_port: null, rule_sets: 0, outbounds: 0 };
+		return {
+			modes: [],
+			tun_interfaces: [],
+			clash_host: '',
+			clash_port: null,
+			clash_secret: '',
+			clash_ui: '',
+			rule_sets: 0,
+			outbounds: 0
+		};
 	}
 
 	if (type(cfg.inbounds) == 'array') {
@@ -92,53 +87,33 @@ function inspectConfigObj(cfg) {
 
 	if (type(cfg.experimental) == 'object' && type(cfg.experimental.clash_api) == 'object') {
 		let ca = cfg.experimental.clash_api;
-		if (ca.external_controller) {
-			let m = match(ca.external_controller, /:(\d+)$/);
-			if (m) clashPort = int(m[1]);
+		if (type(ca.external_controller) == 'string' && ca.external_controller != '') {
+			let m = match(ca.external_controller, /^(.*):(\d+)$/);
+			if (m) {
+				clashHost = trim(m[1]);
+				clashPort = int(m[2]);
+			}
 		}
-		if (ca.external_ui_download_url) clashUiUrl = ca.external_ui_download_url;
+		if (type(ca.secret) == 'string') clashSecret = ca.secret;
+		if (type(ca.external_ui) == 'string') clashUi = ca.external_ui;
 	}
 
 	return {
 		modes: modes,
 		tun_interfaces: tunIfaces,
+		clash_host: clashHost,
 		clash_port: clashPort,
-		clash_ui_url: clashUiUrl,
+		clash_secret: clashSecret,
+		clash_ui: clashUi,
 		rule_sets: ruleSets,
 		outbounds: outboundsCount
 	};
 }
 
 function transformConfig(cfg, cursor) {
-	let cdnEnabled = getMainOption(cursor, 'cdn_enabled', '1');
-	let cdnUrl = getMainOption(cursor, 'cdn_url', 'https://gh-proxy.com/');
-	let rewriteCdn = getMainOption(cursor, 'rewrite_github_cdn', '1');
 	let autoClash = getMainOption(cursor, 'auto_clash_api', '0');
 	let clashPort = int(getMainOption(cursor, 'clash_api_port', '9090'));
 	let clashSecret = getMainOption(cursor, 'clash_api_secret', '');
-
-	if (rewriteCdn == '1' && cdnEnabled == '1' && cdnUrl != '') {
-		if (type(cfg.route) == 'object' && type(cfg.route.rule_set) == 'array') {
-			for (let rs in cfg.route.rule_set) {
-				if (type(rs) == 'object' && type(rs.url) == 'string') {
-					rs.url = applyCdnUrl(rs.url, cdnEnabled, cdnUrl);
-				}
-			}
-		}
-		if (type(cfg.experimental) == 'object' && type(cfg.experimental.clash_api) == 'object') {
-			let ca = cfg.experimental.clash_api;
-			if (type(ca.external_ui_download_url) == 'string') {
-				ca.external_ui_download_url = applyCdnUrl(ca.external_ui_download_url, cdnEnabled, cdnUrl);
-			}
-		}
-		if (type(cfg.outbound_providers) == 'array') {
-			for (let op in cfg.outbound_providers) {
-				if (type(op) == 'object' && type(op.download_url) == 'string') {
-					op.download_url = applyCdnUrl(op.download_url, cdnEnabled, cdnUrl);
-				}
-			}
-		}
-	}
 
 	if (autoClash == '1') {
 		if (type(cfg.experimental) != 'object') cfg.experimental = {};
@@ -239,22 +214,12 @@ function fetchSubscription(id) {
 		return { ok: false, error: 'Invalid or missing subscription URL' };
 	}
 
-	let cdnEnabled = getMainOption(cursor, 'cdn_enabled', '1');
-	let cdnUrl = getMainOption(cursor, 'cdn_url', 'https://gh-proxy.com/');
-	let cdnFallback = getMainOption(cursor, 'cdn_fallback', '1');
 	let ua = getMainOption(cursor, 'sub_user_agent', 'sing-box');
-
-	let fetchUrl = applyCdnUrl(url, cdnEnabled, cdnUrl);
 	let tmpDl = sprintf('/tmp/wrtbox_sub_%s.json', id);
 
-	logTask(sprintf('Updating subscription "%s" (%s)...', name, fetchUrl));
+	logTask(sprintf('Updating subscription "%s" (%s)...', name, url));
 
-	let rc = system(['curl', '-fsSL', '--connect-timeout', '15', '--max-time', '60', '-A', ua, '-o', tmpDl, fetchUrl]);
-	if (rc != 0 && cdnFallback == '1' && fetchUrl != url) {
-		logTask(sprintf('CDN fetch failed for "%s", trying direct URL...', name));
-		rc = system(['curl', '-fsSL', '--connect-timeout', '15', '--max-time', '60', '-A', ua, '-o', tmpDl, url]);
-	}
-
+	let rc = system(['curl', '-fsSL', '--connect-timeout', '15', '--max-time', '60', '-A', ua, '-o', tmpDl, url]);
 	if (rc != 0) {
 		fs.unlink(tmpDl);
 		let msg = sprintf('Failed to download subscription "%s" (curl exit %d)', name, rc);
@@ -311,7 +276,10 @@ function fetchSubscription(id) {
 	if (activeId == id) {
 		let prep = prepareProfile(id);
 		if (!prep.ok) return prep;
-		if (isServiceRunning()) {
+		let pSvc = fs.popen('ubus -S call service list \'{"name":"wrtbox"}\' 2>/dev/null', 'r');
+		let outSvc = pSvc ? pSvc.read('all') : '';
+		if (pSvc) pSvc.close();
+		if (index(outSvc, '"running":true') >= 0) {
 			system(['/etc/init.d/wrtbox', 'reload']);
 			reloaded = true;
 			logTask(sprintf('Hot-reloaded service with updated subscription "%s"', name));

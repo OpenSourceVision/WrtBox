@@ -1,7 +1,7 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "WRTBox"
+msgid "WrtBox"
 msgstr ""
 
 msgid "Overview"
@@ -10,70 +10,28 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-msgid "Profiles & Subscriptions"
+msgid "Subscriptions"
 msgstr ""
 
 msgid "Logs"
 msgstr ""
 
-msgid "WRTBox - sing-box Community Edition"
+msgid "Status"
 msgstr ""
 
-msgid "Manages independent reF1nd/sing-box-releases core binaries, CDN acceleration, and sing-box JSON configurations."
+msgid "Service"
 msgstr ""
 
-msgid "Running Status"
+msgid "Core"
 msgstr ""
 
-msgid "Start"
+msgid "Profile"
 msgstr ""
 
-msgid "Stop"
+msgid "Inbounds"
 msgstr ""
 
-msgid "Restart"
-msgstr ""
-
-msgid "Core Update (reF1nd/sing-box-releases)"
-msgstr ""
-
-msgid "Release Channel"
-msgstr ""
-
-msgid "Stable Release"
-msgstr ""
-
-msgid "Testing / Pre-release"
-msgstr ""
-
-msgid "Check Update"
-msgstr ""
-
-msgid "Update Core Now"
-msgstr ""
-
-msgid "Download & Install Core"
-msgstr ""
-
-msgid "Update Info"
-msgstr ""
-
-msgid "Click \"Check Update\" to query the latest version via GitHub / CDN."
-msgstr ""
-
-msgid "Service Status"
-msgstr ""
-
-msgid "Core Binary"
-msgstr ""
-
-msgid "Active Profile"
-msgstr ""
-
-msgid "Detected Modes"
-msgstr ""
-
-msgid "Outbounds / Rule-Sets"
+msgid "Outbounds / Rules"
 msgstr ""
 
 msgid "Running (PID: %s, RAM: %s)"
@@ -88,34 +46,79 @@ msgstr ""
 msgid "Not Installed"
 msgstr ""
 
-msgid "None selected"
+msgid "None"
 msgstr ""
 
-msgid "Testing"
+msgid "Start"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Open Panel"
+msgstr ""
+
+msgid "Core Management"
+msgstr ""
+
+msgid "Channel"
 msgstr ""
 
 msgid "Stable"
 msgstr ""
 
-msgid "Open Clash UI (:%d)"
+msgid "Testing"
 msgstr ""
 
-msgid "WRTBox Settings"
+msgid "Check"
 msgstr ""
 
-msgid "Configure independent core installation path, release channel, GitHub CDN acceleration, and runtime options."
+msgid "Install Core"
 msgstr ""
 
-msgid "General & Runtime"
+msgid "Update Core"
+msgstr ""
+
+msgid "Install (%s)"
+msgstr ""
+
+msgid "CDN Acceleration"
+msgstr ""
+
+msgid "Direct (No CDN)"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "Direct fallback"
+msgstr ""
+
+msgid "Version Info"
+msgstr ""
+
+msgid "Click \"Check\" to query the latest release."
+msgstr ""
+
+msgid "Checking..."
+msgstr ""
+
+msgid "Latest: "
+msgstr ""
+
+msgid "WrtBox Settings"
+msgstr ""
+
+msgid "Runtime Settings"
 msgstr ""
 
 msgid "General"
-msgstr ""
-
-msgid "Core & Channel"
-msgstr ""
-
-msgid "GitHub CDN"
 msgstr ""
 
 msgid "Subscription"
@@ -124,10 +127,7 @@ msgstr ""
 msgid "Enable Service"
 msgstr ""
 
-msgid "Auto-Allow TUN Interface in Firewall (fw4)"
-msgstr ""
-
-msgid "Accelerate GitHub URLs Inside Config"
+msgid "Auto-Allow TUN Interface (fw4)"
 msgstr ""
 
 msgid "Inject Clash API if Missing"
@@ -139,62 +139,83 @@ msgstr ""
 msgid "Clash API Secret"
 msgstr ""
 
-msgid "Independent Core Binary Path"
+msgid "Core Binary Path"
 msgstr ""
 
-msgid "Core Release Channel"
+msgid "Release Channel"
 msgstr ""
 
-msgid "Enable Scheduled Core Updates"
+msgid "Auto-Update Core"
 msgstr ""
 
-msgid "Core Update Cron Expression"
+msgid "Cron Schedule"
 msgstr ""
 
-msgid "Enable GitHub CDN Acceleration"
+msgid "Auto-Update Subscriptions"
 msgstr ""
 
-msgid "CDN Prefix / Template URL"
+msgid "User-Agent"
 msgstr ""
 
-msgid "Fallback to Direct GitHub on CDN Failure"
+msgid "Upload JSON"
 msgstr ""
 
-msgid "Test CDN Latency"
+msgid "Add Subscription"
 msgstr ""
 
-msgid "Run Connectivity Test"
+msgid "Update All"
 msgstr ""
 
-msgid "Enable Scheduled Subscription Updates"
+msgid "Name"
 msgstr ""
 
-msgid "Subscription Update Cron Expression"
+msgid "Type"
 msgstr ""
 
-msgid "Subscription Request User-Agent"
+msgid "Size / Updated"
 msgstr ""
 
-msgid "Upload / Create Local JSON"
+msgid "Actions"
 msgstr ""
 
-msgid "Add JSON Subscription"
+msgid "Active"
 msgstr ""
 
-msgid "Update All Subscriptions"
+msgid "Inactive"
 msgstr ""
 
-msgid "WRTBox Logs"
+msgid "Activate"
 msgstr ""
 
-msgid "Service Runtime Log (logread)"
+msgid "Update"
 msgstr ""
 
-msgid "Core & Subscription Update Log"
+msgid "Edit"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Local"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save & Fetch"
+msgstr ""
+
+msgid "Service Log"
+msgstr ""
+
+msgid "Task Log"
 msgstr ""
 
 msgid "Refresh"
 msgstr ""
 
-msgid "Clear Task Log"
+msgid "Clear"
 msgstr ""

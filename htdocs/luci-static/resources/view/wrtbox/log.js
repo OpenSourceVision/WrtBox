@@ -47,14 +47,14 @@ return view.extend({
 			'style': 'display:none;',
 			'click': function() {
 				callClearLogs('tasks').then(function() {
-					ui.addNotification(null, E('p', _('Task log cleared.')), 'info');
+					ui.addNotification(null, E('p', _('Log cleared.')), 'info');
 					self.refreshLogs();
 				});
 			}
-		}, _('Clear Task Log'));
+		}, _('Clear'));
 
 		var viewNode = E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, _('WRTBox Logs')),
+			E('h2', {}, _('Logs')),
 			E('div', { 'style': 'margin-bottom:10px;display:flex;gap:8px;align-items:center;' }, [
 				E('select', {
 					'class': 'cbi-input-select',
@@ -64,8 +64,8 @@ return view.extend({
 						self.refreshLogs();
 					}
 				}, [
-					E('option', { 'value': 'service' }, _('Service Runtime Log (logread)')),
-					E('option', { 'value': 'tasks' }, _('Core & Subscription Update Log'))
+					E('option', { 'value': 'service' }, _('Service Log')),
+					E('option', { 'value': 'tasks' }, _('Task Log'))
 				]),
 				E('button', {
 					'class': 'cbi-button cbi-button-action',
