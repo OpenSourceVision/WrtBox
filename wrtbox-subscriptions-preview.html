@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>WrtBox 订阅页面预览</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--primary: #5e72e4;
+			--text-strong: #f3f4f6;
+			--text-color: #e6e6e6;
+			--muted-text: #9ca3af;
+			--surface-color: #1c1d20;
+			--surface-raised: #222328;
+			--surface-muted: #292a30;
+			--surface-inset: #151619;
+			--border-color: rgba(160, 170, 190, .2);
+			--success-bg: #1e9e71;
+			--danger: #e34f65;
+			--text-on-accent: #fff;
+			--control-focus: #7d8df0;
+			--card-bg: #1c1d20;
+			--section-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+		}
+
+		:root[data-theme="light"] {
+			color-scheme: light;
+			--primary: #5e72e4;
+			--text-strong: #22252b;
+			--text-color: #343840;
+			--muted-text: #737b89;
+			--surface-color: #fff;
+			--surface-raised: #fff;
+			--surface-muted: #f3f5f8;
+			--surface-inset: #eaedf2;
+			--border-color: rgba(35, 45, 65, .14);
+			--success-bg: #2dce89;
+			--danger: #f5365c;
+			--text-on-accent: #fff;
+			--card-bg: #fff;
+			--section-shadow: 0 8px 24px rgba(25, 35, 55, .08);
+		}
+
+		* { box-sizing: border-box; }
+		body {
+			min-width: 360px;
+			min-height: 100vh;
+			margin: 0;
+			padding: 28px 24px;
+			background: #111216;
+			color: var(--text-color);
+			font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+
+		:root[data-theme="light"] body { background: #f4f6fa; }
+		#preview-root { width: 100%; max-width: 1400px; margin: 0 auto; }
+		.wrtbox-page { width: 100%; }
+		.cbi-map { width: 100%; min-width: 0; }
+		/* Match Argon v3 form flex bases when checking the card layout. */
+		.cbi-value > .cbi-value-title { flex: 0 0 23rem; }
+		.cbi-value > .cbi-value-field { flex: 1 1 0; }
+		.preview-toggle {
+			position: fixed;
+			z-index: 20;
+			top: 12px;
+			right: 16px;
+			padding: 7px 12px;
+			border: 1px solid var(--border-color);
+			border-radius: 10px;
+			background: var(--surface-raised);
+			color: var(--text-strong);
+			font: inherit;
+			cursor: pointer;
+		}
+		.preview-note {
+			position: fixed;
+			z-index: 20;
+			bottom: 12px;
+			left: 16px;
+			padding: 6px 10px;
+			border: 1px solid var(--border-color);
+			border-radius: 9px;
+			background: var(--surface-raised);
+			color: var(--muted-text);
+			font-size: 12px;
+		}
+		.preview-modal {
+			position: fixed;
+			z-index: 30;
+			inset: 0;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			padding: 16px;
+			background: rgba(0, 0, 0, .55);
+		}
+		.preview-modal.is-open { display: flex; }
+		.preview-modal .modal {
+			width: min(720px, calc(100vw - 32px));
+			max-height: calc(100vh - 32px);
+			overflow: auto;
+			border: 1px solid var(--border-color);
+			border-radius: 16px;
+			background: var(--surface-color);
+			color: var(--text-strong);
+			box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+		}
+		.preview-modal .modal-header {
+			padding: 16px 22px;
+			border-bottom: 1px solid var(--border-color);
+			font-size: 18px;
+			font-weight: 700;
+		}
+		.preview-modal .modal-body { padding: 20px 24px; }
+
+		@media (max-width: 680px) {
+			body { padding: 18px 12px; }
+			.preview-toggle { top: 8px; right: 8px; }
+		}
+	</style>
+	<link rel="stylesheet" href="htdocs/luci-static/resources/view/wrtbox/common.css">
+</head>
+<body>
+	<button class="preview-toggle" type="button" id="theme-toggle">切换浅色主题</button>
+	<main id="preview-root"></main>
+	<div class="preview-note">真实页面脚本与样式 · Argon v3 表单规则模拟 · 后端 RPC 模拟</div>
+	<div class="preview-modal" id="preview-modal"></div>
+	<script>
+		'use strict';
+
+		const translations = {
+			'Subscriptions': '订阅管理',
+			'Upload JSON': '上传 JSON',
+			'Add Subscription': '添加订阅',
+			'Update All': '更新全部',
+			'Name': '名称',
+			'Type': '类型',
+			'Size': '大小',
+			'Updated': '更新时间',
+			'Status': '状态',
+			'Actions': '操作',
+			'Local': '本地配置',
+			'Subscription': '订阅',
+			'Active': '已启用',
+			'Inactive': '未启用',
+			'Activate': '激活',
+			'Update': '更新',
+			'Edit': '编辑',
+			'Delete': '删除',
+			'Confirm Delete': '确认删除',
+			'Subscription Settings': '订阅设置',
+			'Auto-Update Subscriptions': '自动更新订阅',
+			'Cron Schedule': '每日更新时间',
+			'Daily Update Time': '每日更新时间',
+			'Runs every day at the router local time.': '按路由器本地时间每天执行。',
+			'This schedule is not daily; saving will change it to daily.': '当前规则不是每天执行；保存后将改为每天执行。',
+			'This schedule cannot be shown as a time. Choose a daily time before enabling auto-update.': '当前规则无法转换为时间，请选择每日执行时间后再开启自动更新。',
+			'Please choose a valid daily update time.': '请选择有效的每日更新时间。',
+			'User-Agent': '用户代理',
+			'Save Settings': '保存设置',
+			'Settings saved.': '设置已保存。',
+			'No profiles yet.': '暂无配置文件。',
+			'Edit Profile: %s': '编辑配置：%s',
+			'Profile Name': '配置名称',
+			'Subscription URL': '订阅地址',
+			'JSON Content': 'JSON 内容',
+			'Format JSON': '格式化 JSON',
+			'Cancel': '取消',
+			'Save': '保存',
+			'Save & Fetch': '保存并获取'
+		};
+
+		String.prototype.format = function() {
+			const values = arguments;
+			let index = 0;
+			return String(this).replace(/%s/g, function() { return values[index++] ?? ''; });
+		};
+
+		function _(text) {
+			return translations[text] || text;
+		}
+
+		function appendChildren(parent, children) {
+			if (children == null || children === false) return;
+			if (Array.isArray(children)) {
+				children.forEach(function(child) { appendChildren(parent, child); });
+				return;
+			}
+			parent.appendChild(children instanceof Node ? children : document.createTextNode(String(children)));
+		}
+
+		function E(tag, attrs, children) {
+			const node = document.createElement(tag);
+			if (attrs && typeof attrs === 'object' && !(attrs instanceof Node) && !Array.isArray(attrs)) {
+				Object.keys(attrs).forEach(function(key) {
+					const value = attrs[key];
+					if (value == null || value === false) return;
+					if (key === 'click' || key === 'change') node.addEventListener(key, value);
+					else if (key === 'class') node.className = value;
+					else if (key === 'style') node.style.cssText = value;
+					else if (key === 'value') node.value = value;
+					else if (key === 'disabled') node.disabled = true;
+					else if (key === 'checked') node.checked = true;
+					else node.setAttribute(key, value === true ? '' : value);
+				});
+			}
+			else {
+				children = attrs;
+			}
+			appendChildren(node, children);
+			return node;
+		}
+
+		const sampleProfiles = [
+			{
+				id: 'local-1', name: '本地配置', type: 'local', size: 12288,
+				updated_at: '2026-11-28 22:30:00', active: true
+			},
+			{
+				id: 'sub-1', name: '默认订阅', type: 'subscription', size: 84320,
+				updated_at: '2026-11-28 21:15:00', active: false, url: 'https://example.com/config.json'
+			},
+			{
+				id: 'sub-2', name: '备用线路', type: 'subscription', size: 20480,
+				updated_at: '2026-11-27 09:40:00', active: false, url: 'https://example.org/backup.json'
+			}
+		];
+
+		window.__previewRpcCalls = [];
+		const rpc = {
+			declare: function(spec) {
+				return function() {
+					window.__previewRpcCalls.push({ method: spec.method, args: Array.from(arguments) });
+					if (spec.method === 'list_profiles') {
+						return Promise.resolve({
+							profiles: sampleProfiles,
+							sub_settings: { auto_update: true, cron: '0 5 * * *', user_agent: 'sing-box' }
+						});
+					}
+					if (spec.method === 'save_sub_settings') {
+						return Promise.resolve({
+							ok: true,
+							sub_settings: {
+								auto_update: arguments[0] === '1',
+								cron: arguments[1],
+								user_agent: arguments[2]
+							}
+						});
+					}
+					if (spec.method === 'get_profile_content') {
+						return Promise.resolve({ ok: true, content: '{\n  "log": { "level": "info" }\n}' });
+					}
+					return Promise.resolve({ ok: true, id: 'preview-profile' });
+				};
+			}
+		};
+
+		const modalRoot = document.getElementById('preview-modal');
+		const ui = {
+			showModal: function(title, children) {
+				modalRoot.replaceChildren(E('div', { 'class': 'modal' }, [
+					E('div', { 'class': 'modal-header' }, title),
+					E('div', { 'class': 'modal-body' }, children)
+				]));
+				modalRoot.classList.add('is-open');
+			},
+			hideModal: function() {
+				modalRoot.classList.remove('is-open');
+				modalRoot.replaceChildren();
+			}
+		};
+
+		const view = { extend: function(definition) { return definition; } };
+		const L = {
+			resource: function(path) {
+				return 'htdocs/luci-static/resources/' + path;
+			}
+		};
+
+		async function renderPreview() {
+			const source = await fetch('htdocs/luci-static/resources/view/wrtbox/profiles.js').then(function(response) {
+				if (!response.ok) throw new Error('无法读取 profiles.js：' + response.status);
+				return response.text();
+			});
+			const createView = new Function('view', 'rpc', 'ui', 'E', '_', 'L', source);
+			const page = createView(view, rpc, ui, E, _, L);
+			const data = await page.load();
+			document.getElementById('preview-root').replaceChildren(page.render(data));
+		}
+
+		document.getElementById('theme-toggle').addEventListener('click', function() {
+			const root = document.documentElement;
+			const light = root.dataset.theme !== 'light';
+			root.dataset.theme = light ? 'light' : 'dark';
+			this.textContent = light ? '切换深色主题' : '切换浅色主题';
+		});
+		modalRoot.addEventListener('click', function(event) {
+			if (event.target === modalRoot) ui.hideModal();
+		});
+
+		renderPreview().catch(function(error) {
+			document.getElementById('preview-root').textContent = '预览加载失败：' + error.message;
+			console.error(error);
+		});
+	</script>
+</body>
+</html>

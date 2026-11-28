@@ -24,6 +24,22 @@ function formatUpdated(value) {
 	return String(value).replace('T', ' ').replace(/\.\d+(Z)?$/, '').replace(/Z$/, '');
 }
 
+function parseCronTime(value) {
+	var fields = String(value || '').trim().split(/\s+/);
+	if (fields.length !== 5 || !/^\d{1,2}$/.test(fields[0]) || !/^\d{1,2}$/.test(fields[1])) return null;
+	var minute = Number(fields[0]), hour = Number(fields[1]);
+	if (minute > 59 || hour > 23) return null;
+	return {
+		time: (hour < 10 ? '0' : '') + hour + ':' + (minute < 10 ? '0' : '') + minute,
+		daily: fields[2] === '*' && fields[3] === '*' && fields[4] === '*'
+	};
+}
+
+function dailyCronFromTime(value) {
+	var match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || '');
+	return match ? Number(match[2]) + ' ' + Number(match[1]) + ' * * *' : null;
+}
+
 return view.extend({
 	tbodyEl: null,
 	statusMsgEl: null,
@@ -180,24 +196,50 @@ return view.extend({
 		this.statusMsgEl = E('div', { 'class': 'wrtbox-status-message', 'style': 'display:none' });
 		this.renderTable(profiles);
 
-		var cronRow;
-		var autoUpdate = E('input', { 'id': 'wrtbox-sub-auto-update', 'type': 'checkbox', 'checked': settings.auto_update ? 'checked' : null, 'change': function() { cronRow.style.display = autoUpdate.checked ? '' : 'none'; } });
-		var cron = E('input', { 'id': 'wrtbox-sub-cron', 'type': 'text', 'class': 'cbi-input-text', 'value': settings.cron || '0 5 * * *', 'placeholder': '0 5 * * *' });
+		var cronRow, userAgentRow, cronHint;
+		var updateSettingsLayout = function() {
+			if (cronRow) cronRow.style.display = autoUpdate.checked ? '' : 'none';
+			if (userAgentRow) userAgentRow.classList.toggle('is-wide', !autoUpdate.checked);
+		};
+		var cronInfo = parseCronTime(settings.cron);
+		var timeChanged = false;
+		var autoUpdate = E('input', { 'id': 'wrtbox-sub-auto-update', 'type': 'checkbox', 'checked': settings.auto_update ? 'checked' : null, 'change': updateSettingsLayout });
+		var updateTime = E('input', { 'id': 'wrtbox-sub-time', 'type': 'time', 'step': '60', 'class': 'cbi-input-text', 'value': cronInfo ? cronInfo.time : '', 'required': 'required', 'change': function() { timeChanged = true; } });
+		cronHint = E('div', {
+			'class': 'wrtbox-cron-hint' + (!cronInfo || !cronInfo.daily ? ' is-warning' : '')
+		}, cronInfo ? (cronInfo.daily ? _('Runs every day at the router local time.') : _('This schedule is not daily; saving will change it to daily.')) : _('This schedule cannot be shown as a time. Choose a daily time before enabling auto-update.'));
 		var userAgent = E('input', { 'id': 'wrtbox-sub-ua', 'type': 'text', 'class': 'cbi-input-text', 'value': settings.user_agent || 'sing-box', 'placeholder': 'sing-box' });
 		var saveStatus = E('span', { 'class': 'wrtbox-save-status', 'style': 'display:none' });
 		var saveSettings = E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-apply', 'click': function() {
 			saveSettings.disabled = true; saveStatus.style.display = 'none';
-			callSaveSubSettings(autoUpdate.checked ? '1' : '0', (cron.value || '').trim() || '0 5 * * *', (userAgent.value || '').trim() || 'sing-box').then(function(res) {
+			var cronExpression = settings.cron || '0 5 * * *';
+			if (autoUpdate.checked || timeChanged) {
+				cronExpression = dailyCronFromTime(updateTime.value);
+				if (!cronExpression) {
+					saveSettings.disabled = false;
+					saveStatus.className = 'wrtbox-save-status is-error';
+					saveStatus.textContent = _('Please choose a valid daily update time.');
+					saveStatus.style.display = 'inline';
+					return;
+				}
+			}
+			callSaveSubSettings(autoUpdate.checked ? '1' : '0', cronExpression, (userAgent.value || '').trim() || 'sing-box').then(function(res) {
 				saveSettings.disabled = false;
 				if (!res || !res.ok) { saveStatus.className = 'wrtbox-save-status is-error'; saveStatus.textContent = (res && res.error) || _('Failed'); }
 				else {
-					if (res.sub_settings) { autoUpdate.checked = !!res.sub_settings.auto_update; cron.value = res.sub_settings.cron || '0 5 * * *'; userAgent.value = res.sub_settings.user_agent || 'sing-box'; }
-					cronRow.style.display = autoUpdate.checked ? '' : 'none'; saveStatus.className = 'wrtbox-save-status is-success'; saveStatus.textContent = _('Settings saved.');
+					settings.cron = cronExpression;
+					if (res.sub_settings) { autoUpdate.checked = !!res.sub_settings.auto_update; settings.cron = res.sub_settings.cron || cronExpression; userAgent.value = res.sub_settings.user_agent || 'sing-box'; }
+					timeChanged = false;
+					var savedCronInfo = parseCronTime(settings.cron);
+					cronHint.className = 'wrtbox-cron-hint' + (!savedCronInfo || !savedCronInfo.daily ? ' is-warning' : '');
+					cronHint.textContent = savedCronInfo ? (savedCronInfo.daily ? _('Runs every day at the router local time.') : _('This schedule is not daily; saving will change it to daily.')) : _('This schedule cannot be shown as a time. Choose a daily time before enabling auto-update.');
+					updateSettingsLayout(); saveStatus.className = 'wrtbox-save-status is-success'; saveStatus.textContent = _('Settings saved.');
 				}
 				saveStatus.style.display = 'inline';
 			}).catch(function(err) { saveSettings.disabled = false; saveStatus.className = 'wrtbox-save-status is-error'; saveStatus.textContent = _('RPC error: %s').format(err.message || String(err)); saveStatus.style.display = 'inline'; });
 		} }, _('Save Settings'));
-		cronRow = E('div', { 'class': 'cbi-value wrtbox-sub-setting', 'style': settings.auto_update ? '' : 'display:none' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-cron' }, _('Cron Schedule')), E('div', { 'class': 'cbi-value-field' }, [cron])]);
+		cronRow = E('div', { 'class': 'cbi-value wrtbox-sub-setting', 'style': settings.auto_update ? '' : 'display:none' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-time' }, _('Daily Update Time')), E('div', { 'class': 'cbi-value-field' }, [updateTime, cronHint])]);
+		userAgentRow = E('div', { 'class': 'cbi-value wrtbox-sub-setting wrtbox-sub-user-agent' + (settings.auto_update ? '' : ' is-wide') }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-ua' }, _('User-Agent')), E('div', { 'class': 'cbi-value-field' }, [userAgent])]);
 
 		var style = E('style', {}, [
 			'.wrtbox-page .wrtbox-status-message{margin:0 0 16px;padding:12px 16px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-surface-soft);color:var(--wb-foreground);font-size:13px}.wrtbox-page .wrtbox-status-message.is-error{color:var(--danger,#f5365c)}',
@@ -206,7 +248,8 @@ return view.extend({
 			'.wrtbox-page .wrtbox-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}.wrtbox-page .cbi-section-table{width:100%;border-collapse:collapse;table-layout:fixed}.wrtbox-page .cbi-section-table th,.wrtbox-page .cbi-section-table td{box-sizing:border-box;padding:15px 16px;vertical-align:middle;border-bottom:1px solid var(--wb-border);color:var(--wb-foreground);line-height:1.45}.wrtbox-page .cbi-section-table th{height:56px;background:var(--wb-surface-soft);font-weight:700}.wrtbox-page .cbi-section-table tbody tr{min-height:76px}.wrtbox-page .cbi-section-table tbody tr:last-child td{border-bottom:0}.wrtbox-page .cbi-section-table td{overflow-wrap:anywhere}.wrtbox-page .wrtbox-size,.wrtbox-page .wrtbox-updated{white-space:nowrap;font-variant-numeric:tabular-nums}.wrtbox-page .wrtbox-profile-name{word-break:break-word}.wrtbox-page .wrtbox-profile-url{margin-top:5px;color:var(--wb-muted);font-size:12px;overflow-wrap:anywhere}.wrtbox-page .wrtbox-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px;white-space:normal}.wrtbox-page .wrtbox-actions .cbi-button{border-radius:var(--wb-radius-control)}.wrtbox-page .wrtbox-status-badge{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 11px;border-radius:var(--radius-pill,999px);background:var(--wb-surface-inset);color:var(--wb-foreground);font-size:12px;white-space:nowrap}.wrtbox-page .wrtbox-status-badge.is-active{background:var(--success-bg,var(--success,#2dce89));color:var(--text-on-accent,#fff)}',
 			'.wrtbox-page .cbi-value{display:flex;align-items:center;gap:20px;padding:16px 22px;border-bottom:1px solid var(--wb-border)}.wrtbox-page .cbi-value:last-child{border-bottom:0}.wrtbox-page .cbi-value-title{width:230px;flex-shrink:0;color:var(--wb-foreground);font-weight:600}.wrtbox-page .cbi-value-field{flex:1;min-width:0}.wrtbox-page .cbi-input-text{box-sizing:border-box;max-width:520px;min-height:40px;padding:8px 12px;border-radius:var(--wb-radius-control)}.wrtbox-page .wrtbox-save-status{margin-left:12px;color:var(--wb-muted);font-size:13px}.wrtbox-page .wrtbox-save-status.is-error,.wrtbox-page .wrtbox-form-error{color:var(--danger,#f5365c)}.wrtbox-page .wrtbox-save-status.is-success{color:var(--success,#2dce89)}.wrtbox-page .wrtbox-form-field{display:grid;gap:8px;margin-bottom:16px}.wrtbox-page .wrtbox-form-field>span{color:var(--wb-foreground);font-weight:650}.wrtbox-page .wrtbox-form-field .cbi-input-text,.wrtbox-page textarea{width:100%;max-width:100%;box-sizing:border-box;padding:10px 12px;border-radius:var(--wb-radius-control)}.wrtbox-page textarea{height:300px;font-family:monospace;font-size:12px}.wrtbox-page .wrtbox-form-heading,.wrtbox-page .wrtbox-modal-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.wrtbox-page .wrtbox-modal-actions{justify-content:flex-end;margin-top:16px}.wrtbox-page .wrtbox-form-error{margin:8px 0;font-size:13px}',
 			'@media(max-width:900px){.wrtbox-page .cbi-section-table{table-layout:auto}.wrtbox-page .cbi-section-table th,.wrtbox-page .cbi-section-table td{padding:12px 10px}.wrtbox-page .wrtbox-actions{justify-content:flex-start}}@media(max-width:680px){.wrtbox-page .cbi-section-table thead,.wrtbox-page .cbi-section-table .table-titles{display:none}.wrtbox-page .cbi-section-table,.wrtbox-page .cbi-section-table tbody,.wrtbox-page .cbi-section-table tr,.wrtbox-page .cbi-section-table td{display:block;width:100%}.wrtbox-page .cbi-section-table tbody tr{padding:10px 14px;border-bottom:1px solid var(--wb-border)}.wrtbox-page .cbi-section-table td{min-height:0;padding:7px 0;border:0}.wrtbox-page .cbi-section-table td:before{display:inline-block;min-width:100px;margin-right:8px;color:var(--wb-muted);font-size:12px;font-weight:650}.wrtbox-page .cbi-section-table td:nth-child(2):before{content:"' + _('Type') + '"}.wrtbox-page .cbi-section-table td:nth-child(3):before{content:"' + _('Size') + '"}.wrtbox-page .cbi-section-table td:nth-child(4):before{content:"' + _('Updated') + '"}.wrtbox-page .cbi-section-table td:nth-child(5):before{content:"' + _('Status') + '"}.wrtbox-page .wrtbox-actions{display:block}.wrtbox-page .wrtbox-action-buttons{justify-content:flex-start}.wrtbox-page .cbi-value{flex-direction:column;align-items:stretch;gap:8px;padding:15px}.wrtbox-page .wrtbox-sub-settings{grid-template-columns:minmax(0,1fr);padding:12px}.wrtbox-page .wrtbox-sub-settings>h3{margin:-12px -12px 4px}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-actions{flex-direction:column;align-items:stretch}.wrtbox-page .wrtbox-sub-settings .wrtbox-sub-actions .cbi-value-field{flex-wrap:wrap}.wrtbox-page .wrtbox-save-status{display:block;margin:10px 0 0}.wrtbox-page .wrtbox-toolbar .cbi-button{flex:1 1 auto}}',
-			'@media(min-width:901px){.wrtbox-page .wrtbox-profile-table th:nth-child(1),.wrtbox-page .wrtbox-profile-table td:nth-child(1){width:24%}.wrtbox-page .wrtbox-profile-table th:nth-child(2),.wrtbox-page .wrtbox-profile-table td:nth-child(2){width:12%}.wrtbox-page .wrtbox-profile-table th:nth-child(3),.wrtbox-page .wrtbox-profile-table td:nth-child(3){width:8%}.wrtbox-page .wrtbox-profile-table th:nth-child(4),.wrtbox-page .wrtbox-profile-table td:nth-child(4){width:13%}.wrtbox-page .wrtbox-profile-table th:nth-child(5),.wrtbox-page .wrtbox-profile-table td:nth-child(5){width:9%}.wrtbox-page .wrtbox-profile-table th:nth-child(6),.wrtbox-page .wrtbox-profile-table td:nth-child(6){width:34%}}.wrtbox-page .wrtbox-profile-table td.wrtbox-actions{display:table-cell;text-align:right}.wrtbox-page .wrtbox-action-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px}.wrtbox-page .wrtbox-action-buttons .cbi-button{min-width:72px;padding-right:10px;padding-left:10px;font-size:13px}@media(max-width:680px){.wrtbox-page .wrtbox-profile-table td.wrtbox-actions{display:block;text-align:left}.wrtbox-page .wrtbox-action-buttons{justify-content:flex-start}}'
+			'@media(min-width:901px){.wrtbox-page .wrtbox-profile-table th:nth-child(1),.wrtbox-page .wrtbox-profile-table td:nth-child(1){width:24%}.wrtbox-page .wrtbox-profile-table th:nth-child(2),.wrtbox-page .wrtbox-profile-table td:nth-child(2){width:12%}.wrtbox-page .wrtbox-profile-table th:nth-child(3),.wrtbox-page .wrtbox-profile-table td:nth-child(3){width:8%}.wrtbox-page .wrtbox-profile-table th:nth-child(4),.wrtbox-page .wrtbox-profile-table td:nth-child(4){width:13%}.wrtbox-page .wrtbox-profile-table th:nth-child(5),.wrtbox-page .wrtbox-profile-table td:nth-child(5){width:9%}.wrtbox-page .wrtbox-profile-table th:nth-child(6),.wrtbox-page .wrtbox-profile-table td:nth-child(6){width:34%}}.wrtbox-page .wrtbox-profile-table td.wrtbox-actions{display:table-cell;text-align:right}.wrtbox-page .wrtbox-action-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px}.wrtbox-page .wrtbox-action-buttons .cbi-button{min-width:72px;padding-right:10px;padding-left:10px;font-size:13px}@media(max-width:680px){.wrtbox-page .wrtbox-profile-table td.wrtbox-actions{display:block;text-align:left}.wrtbox-page .wrtbox-action-buttons{justify-content:flex-start}}',
+			'.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;min-height:74px;padding:14px 18px}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle .cbi-value-title{font-size:15px}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle .cbi-value-field{display:flex;justify-content:flex-end;width:auto}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle input[type=checkbox]{appearance:none;position:relative;flex:0 0 44px;width:44px;height:26px;margin:0;border:1px solid var(--wb-border);border-radius:999px;background:var(--wb-surface-inset);cursor:pointer;transition:background .16s ease,border-color .16s ease}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle input[type=checkbox]:after{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--wb-muted);content:\"\";transition:transform .16s ease,background .16s ease}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle input[type=checkbox]:checked{border-color:var(--wb-primary);background:var(--wb-primary)}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle input[type=checkbox]:checked:after{transform:translateX(18px);background:#fff}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle input[type=checkbox]:focus-visible{outline:2px solid var(--wb-primary);outline-offset:3px}.wrtbox-page .wrtbox-sub-settings .wrtbox-sub-user-agent.is-wide{grid-column:1/-1}.wrtbox-page .wrtbox-sub-settings .wrtbox-sub-actions .cbi-value-field{justify-content:flex-end}@media(max-width:680px){.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-toggle{flex-direction:row;align-items:center}.wrtbox-page .wrtbox-sub-settings>.wrtbox-sub-actions{flex-direction:row;align-items:center}}'
 		].join('\n'));
 
 		return E('div', { 'class': 'wrtbox-page' }, [style,
@@ -227,9 +270,9 @@ return view.extend({
 					])]), this.tbodyEl
 				])]),
 				E('div', { 'class': 'cbi-section wrtbox-sub-settings' }, [E('h3', {}, _('Subscription Settings')),
-					E('div', { 'class': 'cbi-value wrtbox-sub-setting' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-auto-update' }, _('Auto-Update Subscriptions')), E('div', { 'class': 'cbi-value-field' }, [autoUpdate])]),
+					E('div', { 'class': 'cbi-value wrtbox-sub-setting wrtbox-sub-toggle' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-auto-update' }, _('Auto-Update Subscriptions')), E('div', { 'class': 'cbi-value-field' }, [autoUpdate])]),
 					cronRow,
-					E('div', { 'class': 'cbi-value wrtbox-sub-setting' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-ua' }, _('User-Agent')), E('div', { 'class': 'cbi-value-field' }, [userAgent])]),
+					userAgentRow,
 					E('div', { 'class': 'cbi-value wrtbox-sub-actions' }, [E('div', { 'class': 'cbi-value-field' }, [saveSettings, saveStatus])])
 				])
 			])

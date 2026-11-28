@@ -213,19 +213,26 @@
 	border-bottom: 1px solid var(--wb-border);
 }
 
-.wrtbox-core-settings .cbi-value-title {
+.wrtbox-core-settings .cbi-section .cbi-value-title {
 	display: block;
+	flex: 0 1 auto;
 	width: auto;
 	padding: 0;
 	float: none;
 	text-align: left;
 }
 
-.wrtbox-core-settings .cbi-value-field {
+.wrtbox-core-settings .cbi-section .cbi-value-field {
 	display: block;
+	flex: 0 1 auto;
 	width: 100%;
 	min-width: 0;
 	float: none;
+}
+
+.wrtbox-page .wrtbox-sub-settings .cbi-value-title,
+.wrtbox-page .wrtbox-sub-settings .cbi-value-field {
+	flex: 0 1 auto;
 }
 
 .wrtbox-core-settings .cbi-value-description {
@@ -456,6 +463,17 @@
 
 .wrtbox-overview .ov-cell-value {
 	font-size: 15px;
+}
+
+.wrtbox-page .wrtbox-cron-hint {
+	margin-top: 5px;
+	color: var(--wb-muted);
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.wrtbox-page .wrtbox-cron-hint.is-warning {
+	color: var(--warning, #e4a344);
 }
 
 .wrtbox-page .cbi-section-table tbody tr:hover {
