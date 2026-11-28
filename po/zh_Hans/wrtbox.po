@@ -199,7 +199,7 @@ msgid "Service did not reach the requested state. Check the system log."
 msgstr "服务未能达到预期状态，请检查系统日志。"
 
 msgid "Auto-Update Core"
-msgstr "定时更新"
+msgstr "自动更新内核"
 
 msgid "Cron Schedule"
 msgstr "Cron 表达式"
