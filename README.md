@@ -1,22 +1,66 @@
-# luci-app-wrtbox
+<div align="center">
 
-OpenWrt 25+（`apk` 包管理体系）专用 LuCI 插件，用于管理 **`reF1nd/sing-box-releases`** 社区版内核、GitHub CDN 加速更新、以及基于 **sing-box JSON** 的本地配置与远程订阅热重载。
+# WRTBox (`luci-app-wrtbox`)
 
-## 核心特性
+**专为 OpenWrt 25+ 打造的 sing-box 社区版网页管理插件**
 
-- **独立目录内核管理**：社区版内核默认安装至 `/usr/libexec/wrtbox/sing-box`（可在界面自定义为 `/tmp/wrtbox/sing-box` 或外置存储路径），**不覆盖系统内置 `/usr/bin/sing-box`**，不破坏 `apk` 包依赖。
-- **正式版 / 测试版频道切换**：支持从 `reF1nd/sing-box-releases` 拉取 **正式版（Stable）** 或 **测试版（Pre-release / Alpha）**，自动识别设备架构与 x86_64 AVX2 指令集（`amd64-v1` / `amd64-v3` / `arm64` / `armv7` 等），并执行二进制冒烟校验与原子替换。
-- **GitHub CDN 加速 + 双路兜底**：内置常用镜像前缀并支持自定义 Cloudflare Workers 地址；API 请求受限时自动降级走 `releases.atom` + CDN 解析，且可选自动加速配置内部的 `rule_set` / `external_ui_download_url` 链接。
-- **纯 sing-box JSON 配置与订阅管理**：支持上传本地 JSON、在线编辑校验、添加远程 sing-box JSON 订阅与定时自动更新；每次切换或更新前自动调用 `sing-box check` 校验，失败保留旧配置自动回滚，防止断网。
-- **尊重配置文件入站模式**：自动识别 `tun` / `tproxy` / `redirect` / `mixed` 等入站模式；检测到 `tun` 时可选在隔离的 `nftables` 表（`inet wrtbox_tun`）自动放行网卡流量，不干涉其他入站模式。
-- **OpenWrt 25+ 纯插件打包**：`LUCI_PKGARCH:=all`，不打包内核二进制，单包全架构通用。
+[![OpenWrt](https://img.shields.io/badge/OpenWrt-25%2B%20(apk)-00B5E2?style=flat-square&logo=openwrt&logoColor=white)](https://openwrt.org/)
+[![Core](https://img.shields.io/badge/Core-reF1nd%2Fsing--box-6E44FF?style=flat-square)](https://github.com/reF1nd/sing-box-releases)
+[![Package](https://img.shields.io/badge/Package-all%20(.apk)-2EA44F?style=flat-square)](#安装方式)
+[![License](https://img.shields.io/badge/License-Apache--2.0-orange?style=flat-square)](Makefile)
 
-## 安装方法（OpenWrt 25.12+）
+</div>
 
-从 GitHub Actions Artifact 或 Releases 下载 `luci-app-wrtbox-*.apk` 上传至路由器后执行：
+---
+
+
+---
+
+## 主要功能
+
+- **内核目录**  
+  内核默认放在 `/usr/libexec/wrtbox/sing-box`
+- **版本切换**  
+  一键从社区版仓库拉取最新 **正式版** 或 **测试版** 内核，自动识别路由器 CPU 架构（含 x86 指令集检测）。
+- **GitHub 下载 CDN 加速**  
+  内置常用加速节点，也支持填写你自己的加速域名，并支持失败自动回退直连。配置里的规则集链接也能顺便加速。
+- **纯 sing-box JSON 配置与订阅**  
+  支持直接上传 JSON 文件、网页在线修改、添加远程 sing-box JSON 订阅链接并定时自动更新。
+- **改配置不断网（安全热重载）**  
+  每次切换或更新配置前，都会先用内核自动检查语法；检查不通过会自动保留旧配置，不用担心改错配置导致路由器失联。
+- **跟着你的配置文件走**  
+  插件不乱改你的代理模式。如果配置里用到了 `tun` 网卡，插件会自动在防火墙里帮它放行流量，开箱省心。
+
+---
+
+## 安装方式
+
+> **适用系统**：OpenWrt 25.12 及以上版本（使用 `apk` 安装包格式，全架构通用）。
+
+1. 从本项目的 **Actions** 或 **Releases** 下载 `luci-app-wrtbox-*.apk` 安装包。
+2. 将安装包上传到路由器（例如 `/tmp` 目录），在终端运行：
 
 ```sh
-apk add --allow-untrusted ./luci-app-wrtbox-*.apk
+apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 ```
 
-安装完成后刷新 LuCI 页面，在 **服务 -> WRTBox** 中进入管理界面。
+3. 刷新路由器后台页面，在菜单 **服务 → WRTBox** 即可进入使用。
+
+---
+
+## 快速上手
+
+1. **下载内核**：进入 **状态概览**，选择「正式版」或「测试版」，点击 **下载并安装内核**（如国内拉取慢，可先在 **基本设置 → CDN 加速** 测试或更换节点）。
+2. **导入配置**：进入 **配置与订阅**，上传本地 `.json` 配置文件，或添加你的 `sing-box JSON` 订阅链接，点击 **激活**。
+3. **启动服务**：回到 **状态概览**，点击 **启动**（并在基本设置中勾选「启用服务」实现开机自启）。
+
+---
+
+## 手动构建安装包
+
+本项目已配置 GitHub Actions 手动编译工作流（不会在每次提交时自动运行）：
+
+1. 进入仓库顶部的 **Actions** 页面；
+2. 在左侧选择 **Build OpenWrt 25+ APK**；
+3. 点击右侧 **Run workflow**（可留空版本号自动匹配最新 OpenWrt 25.12.x，也可按需勾选顺便发布 Release）；
+4. 等待编译完成后，在任务详情页底部下载 `.apk` 产物即可。
