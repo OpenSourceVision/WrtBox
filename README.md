@@ -16,7 +16,9 @@
 
 ## 安装方式
 
-> **适用系统**：OpenWrt 25.12 及以上版本（使用 `apk` 安装包格式，全架构通用）。
+> [!IMPORTANT]
+> **适用系统**：**OpenWrt 25.x.x 及以上版本**  
+> 本插件采用 **`apk` 安装包格式，全架构通用（x86_64 / ARM64 / ARM 等平台均可直接安装）**，内核会在网页端按设备架构自动匹配下载。
 
 1. 从本项目的 **Releases** 或 **Actions** 下载 `luci-app-wrtbox-*.apk` 安装包。
 2. 上传到路由器 `/tmp` 目录后，在终端运行：
@@ -25,7 +27,7 @@
 apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 ```
 
-3. 刷新路由器后台页面，进入 **服务 → WRTBox** 即可使用。
+3. 刷新路由器后台页面，进入 **服务 → WrtBox** 即可使用。
 
 ---
 
@@ -33,7 +35,7 @@ apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 
 | 用途 | 路径 |
 | :--- | :--- |
-| **内核位置（默认）** | `/usr/libexec/wrtbox/sing-box`（可在基本设置中自定义） |
+| **内核位置（默认）** | `/usr/libexec/wrtbox/sing-box`（可在设置中自定义） |
 | **配置文件目录** | `/etc/wrtbox/profiles/`（存放上传或订阅拉取的 JSON） |
 | **当前运行配置** | `/etc/wrtbox/active.json`（失败回滚备份为 `active.json.bak`） |
 | **插件设置文件** | `/etc/config/wrtbox` |
