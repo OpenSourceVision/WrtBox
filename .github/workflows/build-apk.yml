@@ -78,6 +78,8 @@ jobs:
           rsync -av \
             --exclude='.git' \
             --exclude='.github' \
+            --exclude='.aistudio' \
+            --exclude='public' \
             --exclude='sdk' \
             --exclude='out' \
             --exclude='package.json' \
