@@ -21,6 +21,12 @@ var callCheckCoreUpdate = rpc.declare({
 	params: ['channel', 'force']
 });
 
+var callGetCoreCheck = rpc.declare({
+	object: 'luci.wrtbox',
+	method: 'get_core_check',
+	params: ['channel']
+});
+
 var callInstallCore = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'install_core',
@@ -114,6 +120,7 @@ return view.extend({
 	coreTimer: null,
 	statusPollFn: null,
 	coreSettingsPending: null,
+	statusSeq: 0,
 	coreTask: { status: 'idle', progress: 0, message: '' },
 	coreChannel: 'stable',
 	cdnMode: 'auto',
@@ -438,22 +445,46 @@ return view.extend({
 		if (!silent) this.setCoreNote(_('Checking...'));
 		this.refreshCoreCard();
 
-		callCheckCoreUpdate(this.coreChannel || 'stable', force ? '1' : '0').then(function(res) {
+		var channel = this.coreChannel || 'stable';
+		var tries = 0;
+
+		var apply = function(res, err) {
 			self.coreChecking = false;
-			if (!res || !res.ok) {
+			if (err) {
 				self.coreLatest = null;
-				self.setCoreNote(_('Check failed: %s').format((res && res.error) || 'unknown'), true);
+				self.setCoreNote(_('Check failed: %s').format(err), true);
 				self.refreshCoreCard();
 				return;
 			}
-			self.coreLatest = res;
-			if (!silent) self.setCoreNote('');
-			self.refreshCoreCard();
-		}).catch(function(err) {
-			self.coreChecking = false;
+			if (res && res.ok && res.tag) {
+				self.coreLatest = res;
+				self.setCoreNote('');
+				self.refreshCoreCard();
+				return;
+			}
 			self.coreLatest = null;
-			self.setCoreNote(_('Check failed: %s').format(err.message || String(err)), true);
+			self.setCoreNote(_('Check failed: %s').format((res && res.error) || 'unknown'), true);
 			self.refreshCoreCard();
+		};
+
+		var poll = function() {
+			return callGetCoreCheck(channel).then(function(res) {
+				if (res && res.pending) {
+					if (++tries > 120) throw new Error(_('Timed out'));
+					return new Promise(function(resolve) { setTimeout(resolve, 800); }).then(poll);
+				}
+				return res;
+			});
+		};
+
+		callCheckCoreUpdate(channel, force ? '1' : '0').then(function(res) {
+			/* A warm cache answers immediately; otherwise poll the background job. */
+			if (res && res.ok && !res.pending && res.tag) return res;
+			return new Promise(function(resolve) { setTimeout(resolve, 600); }).then(poll);
+		}).then(function(res) {
+			apply(res, null);
+		}).catch(function(err) {
+			apply(null, err.message || String(err));
 		});
 	},
 
@@ -463,6 +494,7 @@ return view.extend({
 		var mode = patch.cdn_mode || this.cdnMode;
 
 		this.setCoreSettingsBusy(true);
+		this.statusSeq++;
 
 		callSaveCoreSettings(channel, mode, this.cdnCustom || '').then(function(res) {
 			self.setCoreSettingsBusy(false);
@@ -613,6 +645,7 @@ return view.extend({
 			'change': function(ev) {
 				var on = ev.target.checked;
 				self.autostartPending = on;
+				self.statusSeq++;
 				callSetAutostart(on ? '1' : '0').then(function(res) {
 					self.autostartPending = null;
 					if (!res || !res.ok) {
@@ -718,7 +751,12 @@ return view.extend({
 
 	refreshStatus: function() {
 		var self = this;
+		var seq = this.statusSeq;
 		return callGetStatus().then(function(st) {
+			/* Drop responses that were already in flight when a setting was
+			 * saved; they carry the pre-change channel and would flip the
+			 * toggle back to its old state. */
+			if (seq !== self.statusSeq) return;
 			st = st || {};
 			var reachedState = self.serviceAction === 'stop' ? !st.running : !!st.running;
 			if (self.serviceAction && reachedState) {

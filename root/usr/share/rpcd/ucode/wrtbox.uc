@@ -7,9 +7,12 @@ let ubus = require('ubus').connect();
 const PROFILES_DIR = '/etc/wrtbox/profiles';
 const ACTIVE_CONF = '/etc/wrtbox/active.json';
 const CORE_PATH = '/usr/libexec/wrtbox/sing-box';
+const CORE_MANAGER = '/usr/libexec/wrtbox/core-manager.sh';
 const TASK_STATE = '/tmp/wrtbox_core_task.json';
 const TASK_LOCK = '/tmp/wrtbox_core_update.lock';
 const TASK_LOG = '/tmp/log/wrtbox-tasks.log';
+const CHECK_PREFIX = '/tmp/wrtbox_check_';
+const RELEASE_TTL = 600;
 
 function shellQuote(s) {
 	return "'" + replace(s || '', "'", "'\\''") + "'";
@@ -50,15 +53,102 @@ function hasConfigSource(cursor) {
 	return !!(profile && profile.size > 0);
 }
 
+/*
+ * Parse a profile JSON in-process. The previous implementation spawned
+ * sub-manager.uc once per profile, so opening the profiles page forked one
+ * process (and stalled rpcd) for every subscription.
+ */
 function inspectJsonFile(path) {
-	let res = runCmd('/usr/libexec/wrtbox/sub-manager.uc inspect ' + shellQuote(path) + ' 2>/dev/null');
-	if (res.rc == 0 && res.out) {
-		try {
-			let d = json(res.out);
-			if (d && d.ok) return d.summary;
-		} catch (e) {}
+	let raw = fs.readfile(path);
+	if (raw == null) return null;
+
+	let cfg;
+	try {
+		cfg = json(raw);
+	} catch (e) {
+		return null;
 	}
-	return null;
+	if (type(cfg) != 'object') return null;
+
+	let modes = [];
+	let tunIfaces = [];
+	let clashHost = '';
+	let clashPort = null;
+	let clashSecret = '';
+	let clashUi = '';
+	let apiHost = '';
+	let apiPort = null;
+	let apiSecret = '';
+	let apiDashboard = false;
+	let ruleSets = 0;
+	let outbounds = 0;
+
+	if (type(cfg.inbounds) == 'array') {
+		for (let ib in cfg.inbounds) {
+			if (type(ib) != 'object') continue;
+			let t = ib.type || 'unknown';
+			let desc = t;
+			if (t == 'tun') {
+				let iface = ib.interface_name || 'tun0';
+				push(tunIfaces, iface);
+				desc = sprintf('tun (%s)', iface);
+			} else if (ib.listen_port) {
+				desc = sprintf('%s (:%d)', t, int(ib.listen_port));
+			}
+			if (index(modes, desc) < 0) push(modes, desc);
+		}
+	}
+
+	if (type(cfg.outbounds) == 'array') outbounds = length(cfg.outbounds);
+
+	if (type(cfg.route) == 'object' && type(cfg.route.rule_set) == 'array')
+		ruleSets = length(cfg.route.rule_set);
+
+	if (type(cfg.services) == 'array') {
+		for (let srv in cfg.services) {
+			if (type(srv) != 'object') continue;
+			if (srv.type == 'api') {
+				if (type(srv.listen) == 'string') apiHost = trim(srv.listen);
+				apiPort = srv.listen_port ? int(srv.listen_port) : 9191;
+				if (type(srv.secret) == 'string') apiSecret = srv.secret;
+				if (type(srv.dashboard) == 'object') apiDashboard = srv.dashboard.enabled !== false;
+				break;
+			}
+		}
+	}
+
+	if (type(cfg.experimental) == 'object' && type(cfg.experimental.clash_api) == 'object') {
+		let ca = cfg.experimental.clash_api;
+		if (type(ca.external_controller) == 'string' && ca.external_controller != '') {
+			let ec = trim(ca.external_controller);
+			ec = replace(ec, /^https?:\/\//, '');
+			ec = replace(ec, /\/.*$/, '');
+			let m = match(ec, /^(.*):([0-9]+)$/);
+			if (m) {
+				clashHost = trim(m[1]);
+				clashPort = int(m[2]);
+			} else if (match(ec, /^[0-9]+$/)) {
+				clashPort = int(ec);
+			}
+		}
+		if (type(ca.secret) == 'string') clashSecret = ca.secret;
+		if (type(ca.external_ui) == 'string') clashUi = ca.external_ui;
+	}
+
+	return {
+		modes: modes,
+		tun_interfaces: tunIfaces,
+		clash_host: clashHost,
+		clash_port: clashPort,
+		clash_secret: clashSecret,
+		clash_ui: clashUi,
+		api_host: apiHost,
+		api_port: apiPort,
+		api_secret: apiSecret,
+		api_dashboard: apiDashboard,
+		rule_sets: ruleSets,
+		outbounds: outbounds
+	};
 }
 
 /*
@@ -130,6 +220,65 @@ function cachedSummary(path, tag) {
 	return summary;
 }
 
+/* ---------- background release checks ---------- */
+
+function readReleaseCache(ch) {
+	let raw = fs.readfile('/tmp/wrtbox_release_' + ch + '.json');
+	if (!raw) return null;
+
+	let nl = index(raw, '\n');
+	if (nl <= 0) return null;
+
+	let ts = int(substr(raw, 0, nl));
+	if (ts <= 0 || time() - ts > RELEASE_TTL) return null;
+
+	try {
+		return json(substr(raw, nl + 1));
+	} catch (e) {
+		return null;
+	}
+}
+
+function checkRunning(ch) {
+	let lock = CHECK_PREFIX + ch + '.lock';
+	if (!fs.stat(lock)) return false;
+
+	let pid = trim(fs.readfile(lock) || '');
+	return pid != '' && fs.stat('/proc/' + pid) != null;
+}
+
+/*
+ * A release check hits the network for up to a minute. Running it inline used
+ * to block the whole rpcd handler queue, which froze every other page of the
+ * UI (and made the browser XHR time out). It now runs detached and the front
+ * end polls get_core_check for the result.
+ */
+function startCheck(ch, force) {
+	let out = CHECK_PREFIX + ch + '.json';
+	let lock = CHECK_PREFIX + ch + '.lock';
+	let inner = sprintf('rm -f %s; echo $$ > %s; %s check %s "" %s > %s 2>/dev/null; rm -f %s',
+		shellQuote(out), shellQuote(lock), CORE_MANAGER, shellQuote(ch), force,
+		shellQuote(out), shellQuote(lock));
+
+	system(['/bin/sh', '-c', '(' + inner + ') >/dev/null 2>&1 &']);
+}
+
+/* df forks a process; 15s of staleness is harmless for a disk gauge. */
+function cachedFreeKb() {
+	let file = '/tmp/wrtbox_free.cache';
+	let raw = fs.readfile(file);
+	if (raw) {
+		let nl = index(raw, '\n');
+		if (nl > 0 && time() - int(substr(raw, 0, nl)) < 15)
+			return int(substr(raw, nl + 1));
+	}
+
+	let res = runCmd('df -k /usr/libexec/wrtbox 2>/dev/null | awk \'NR==2{print $4}\'');
+	let kb = int(trim(res.out || '0'));
+	try { fs.writefile(file, sprintf('%d\n%d', time(), kb)); } catch (e) {}
+	return kb;
+}
+
 return {
 	'luci.wrtbox': {
 		get_status: {
@@ -169,9 +318,7 @@ return {
 				}
 
 				// Check free space on the fixed core directory
-				let dirCmd = 'df -k /usr/libexec/wrtbox 2>/dev/null | awk \'NR==2{print $4}\'';
-				let dfRes = runCmd(dirCmd);
-				let freeKb = int(trim(dfRes.out || '0'));
+				let freeKb = cachedFreeKb();
 
 				return {
 					autostart: isServiceEnabled(),
@@ -224,12 +371,40 @@ return {
 				let ch = req.args.channel || getMainOpt(cursor, 'core_channel', 'stable');
 				if (index(['stable', 'prerelease'], ch) < 0) ch = 'stable';
 				let force = (req.args.force == '1' || req.args.force === true) ? '1' : '0';
-				let res = runCmd('/usr/libexec/wrtbox/core-manager.sh check ' + shellQuote(ch) + " '' " + force + ' 2>/dev/null');
-				try {
-					return json(res.out);
-				} catch (e) {
-					return { ok: false, error: 'Failed to parse release check response' };
+
+				if (!checkRunning(ch)) {
+					if (force != '1') {
+						let cached = readReleaseCache(ch);
+						if (cached) {
+							cached.pending = false;
+							return cached;
+						}
+					}
+					startCheck(ch, force);
 				}
+
+				return { ok: true, pending: true, channel: ch };
+			}
+		},
+
+		get_core_check: {
+			args: { channel: '' },
+			call: function(req) {
+				let cursor = uci.cursor();
+				let ch = req.args.channel || getMainOpt(cursor, 'core_channel', 'stable');
+				if (index(['stable', 'prerelease'], ch) < 0) ch = 'stable';
+
+				let running = checkRunning(ch);
+				let raw = fs.readfile(CHECK_PREFIX + ch + '.json');
+				if (raw) {
+					try {
+						let res = json(raw);
+						res.pending = running;
+						return res;
+					} catch (e) {}
+				}
+
+				return { ok: true, pending: running, channel: ch };
 			}
 		},
 

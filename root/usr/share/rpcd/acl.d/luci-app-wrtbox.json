@@ -6,6 +6,7 @@
 				"luci.wrtbox": [
 					"get_status",
 					"check_core_update",
+					"get_core_check",
 					"get_core_task",
 					"list_profiles",
 					"get_profile_content",
