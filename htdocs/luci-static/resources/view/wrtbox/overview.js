@@ -292,6 +292,8 @@ return view.extend({
 			if (els.channelToggle.checked !== useTesting) els.channelToggle.checked = useTesting;
 			var useCdn = (st.cdn_mode || 'auto') !== 'off';
 			if (els.cdnToggle.checked !== useCdn) els.cdnToggle.checked = useCdn;
+			els.channelState.textContent = useTesting ? _('Testing') : _('Stable');
+			els.cdnState.textContent = useCdn ? _('CDN Acceleration') : _('Direct');
 		}
 
 		this.renderLatestRelease(st);
@@ -323,6 +325,8 @@ return view.extend({
 		els.latestValue = E('div', { 'class': 'wrtbox-version-value' }, '—');
 		els.latestSub = E('div', { 'class': 'wrtbox-version-sub' }, _('Not checked yet'));
 		els.badge = E('span', { 'class': 'wrtbox-pill', 'hidden': true });
+		els.channelState = E('span', { 'class': 'wrtbox-option-state' }, _('Stable'));
+		els.cdnState = E('span', { 'class': 'wrtbox-option-state' }, _('CDN Acceleration'));
 		els.note = E('div', { 'class': 'wrtbox-core-note', 'hidden': true });
 		els.progressBar = E('progress', { 'max': '100', 'value': '0' });
 		els.progressMessage = E('span', {});
@@ -334,7 +338,7 @@ return view.extend({
 		}, '↻');
 
 		els.installBtn = E('button', {
-			'type': 'button', 'class': 'cbi-button cbi-button-apply',
+			'type': 'button', 'class': 'cbi-button cbi-button-positive',
 			'click': function() { self.installCore(); }
 		}, _('Install Core'));
 
@@ -377,7 +381,9 @@ return view.extend({
 			'type': 'checkbox',
 			'checked': st.core_channel === 'prerelease' ? 'checked' : null,
 			'change': function(ev) {
-				self.saveCoreSettings({ channel: ev.target.checked ? 'prerelease' : 'stable' });
+				var on = ev.target.checked;
+				self.coreEls.channelState.textContent = on ? _('Testing') : _('Stable');
+				self.saveCoreSettings({ channel: on ? 'prerelease' : 'stable' });
 			}
 		});
 
@@ -386,14 +392,16 @@ return view.extend({
 			'type': 'checkbox',
 			'checked': st.cdn_mode === 'off' ? null : 'checked',
 			'change': function(ev) {
-				self.saveCoreSettings({ cdn_mode: ev.target.checked ? 'auto' : 'off' });
+				var on = ev.target.checked;
+				self.coreEls.cdnState.textContent = on ? _('CDN Acceleration') : _('Direct');
+				self.saveCoreSettings({ cdn_mode: on ? 'auto' : 'off' });
 			}
 		});
 
 		var card = E('div', { 'class': 'wrtbox-card wrtbox-core-card wrtbox-card-wide' }, [
 			E('div', { 'class': 'wrtbox-card-head' }, [
 				E('h3', {}, _('Core')),
-				els.badge
+				E('div', { 'class': 'wrtbox-core-head-tools' }, [els.badge, refreshBtn])
 			]),
 			E('div', { 'class': 'wrtbox-core-panel' }, [
 				E('div', { 'class': 'wrtbox-version-grid' }, [
@@ -402,35 +410,36 @@ return view.extend({
 						els.currentValue,
 						els.currentSub
 					]),
-					E('div', { 'class': 'wrtbox-version-card' }, [
-						E('div', { 'class': 'wrtbox-version-label' }, [
-							E('span', {}, _('Latest Version')),
-							refreshBtn
-						]),
+					E('div', { 'class': 'wrtbox-version-card is-latest' }, [
+						E('div', { 'class': 'wrtbox-version-label' }, _('Latest Version')),
 						els.latestValue,
 						els.latestSub
 					])
 				]),
-				E('div', { 'class': 'wrtbox-core-toolbar' }, [
-					E('div', { 'class': 'wrtbox-core-settings' }, [
-						E('label', { 'class': 'wrtbox-checkbox', 'for': 'wrtbox-channel-toggle' }, [
-							E('span', { 'class': 'wrtbox-field-label' }, _('Release Channel')),
-							els.channelToggle,
-							E('span', {}, _('Testing'))
+				els.progressBox,
+				els.note,
+				E('div', { 'class': 'wrtbox-core-options' }, [
+					E('label', { 'class': 'wrtbox-option', 'for': 'wrtbox-channel-toggle' }, [
+						E('span', { 'class': 'wrtbox-option-text' }, [
+							E('span', { 'class': 'wrtbox-option-title' }, _('Release Channel')),
+							els.channelState
 						]),
-						E('label', { 'class': 'wrtbox-checkbox', 'for': 'wrtbox-cdn-toggle' }, [
-							E('span', { 'class': 'wrtbox-field-label' }, _('Download Acceleration')),
-							els.cdnToggle,
-							E('span', {}, _('CDN Acceleration'))
-						])
+						els.channelToggle
+					]),
+					E('label', { 'class': 'wrtbox-option', 'for': 'wrtbox-cdn-toggle' }, [
+						E('span', { 'class': 'wrtbox-option-text' }, [
+							E('span', { 'class': 'wrtbox-option-title' }, _('Download Acceleration')),
+							els.cdnState
+						]),
+						els.cdnToggle
+					])
+				]),
+				E('div', { 'class': 'wrtbox-core-footer' }, [
+					E('span', { 'class': 'wrtbox-core-path' }, [
+						E('span', {}, _('Core Binary Path')),
+						E('code', {}, '/usr/libexec/wrtbox/sing-box')
 					]),
 					E('div', { 'class': 'wrtbox-actions' }, [els.installBtn, els.uninstallBtn])
-				]),
-				els.note,
-				els.progressBox,
-				E('div', { 'class': 'wrtbox-core-path' }, [
-					E('span', {}, _('Core Binary Path')),
-					E('code', {}, '/usr/libexec/wrtbox/sing-box')
 				])
 			])
 		]);
