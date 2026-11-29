@@ -759,6 +759,11 @@
 	white-space: nowrap;
 }
 
+.wrtbox-field-label {
+	font-size: 0.8rem;
+	white-space: nowrap;
+}
+
 .wrtbox-field-inline select {
 	max-width: 9rem;
 	padding: 0.15rem 0.3rem;

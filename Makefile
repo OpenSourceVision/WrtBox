@@ -2,7 +2,11 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wrtbox
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+# Bump the package revision on every commit so a rebuilt .apk is always a
+# different version: apk then replaces the old one instead of keeping it, and
+# the installed revision is visible in `apk info`. Pass
+# WRTBOX_LOCAL_REV=<n> to force a unique revision for local builds.
+PKG_RELEASE:=$(if $(WRTBOX_LOCAL_REV),$(WRTBOX_LOCAL_REV),$(shell git rev-list --count HEAD 2>/dev/null || echo 1))
 
 LUCI_TITLE:=LuCI support for WRTBox (sing-box Community Edition)
 LUCI_DESCRIPTION:=Web interface and automation manager for reF1nd sing-box Community Edition with independent core management, CDN acceleration, and JSON subscription hot-reload.

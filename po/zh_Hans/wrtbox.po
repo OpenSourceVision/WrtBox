@@ -109,13 +109,16 @@ msgid "External"
 msgstr "外置存储"
 
 msgid "Release Channel"
-msgstr "更新频道"
+msgstr "更新通道"
 
 msgid "Stable"
 msgstr "正式版"
 
 msgid "Testing"
 msgstr "测试版"
+
+msgid "CDN Acceleration"
+msgstr "CDN 加速"
 
 msgid "Accelerate GitHub downloads for core binary installation and updates."
 msgstr "仅用于加速社区版内核下载与更新。"

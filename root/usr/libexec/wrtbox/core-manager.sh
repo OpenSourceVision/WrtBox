@@ -7,6 +7,9 @@
 # binary atomically and roll back when the new core cannot be used.
 
 REPO="reF1nd/sing-box-releases"
+# Bump whenever the installer logic changes; printed by `diag` so the running
+# revision on a device can be identified without guessing.
+CORE_MANAGER_REV="2"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -235,6 +238,30 @@ restore_backup_core() {
 	return 0
 }
 
+# Emit a resolved release as JSON: source tag channel arch asset_name url
+print_release_json() {
+	ucode -e '
+		let tag = ARGV[0];
+		let channel = ARGV[1];
+		let arch = ARGV[2];
+		let asset_name = ARGV[3];
+		let download_url = ARGV[4];
+		let source = ARGV[5];
+		printf("%J\n", {
+			ok: true,
+			source: source,
+			channel: channel,
+			tag: tag,
+			prerelease: match(tag, /-(alpha|beta|rc|dev|test)/i) != null,
+			published_at: "",
+			arch: arch,
+			asset_name: asset_name,
+			size: 0,
+			download_url: download_url
+		});
+	' "$2" "$3" "$4" "$5" "$6" "$1"
+}
+
 fetch_via_atom() {
 	local channel="$1"
 	local target_tag="$2"
@@ -417,30 +444,18 @@ fetch_via_atom() {
 		probe_dl="$(prefix_url "$prefix" "$raw_dl")"
 		if curl -fsIL --connect-timeout 4 --max-time 6 -H "User-Agent: luci-app-wrtbox" "$probe_dl" >/dev/null 2>&1 || \
 		   curl -fsSL -r 0-0 -o /dev/null --connect-timeout 4 --max-time 6 -H "User-Agent: luci-app-wrtbox" "$probe_dl" >/dev/null 2>&1; then
-			ucode -e '
-				let tag = ARGV[0];
-				let channel = ARGV[1];
-				let arch = ARGV[2];
-				let asset_name = ARGV[3];
-				let download_url = ARGV[4];
-				printf("%J\n", {
-					ok: true,
-					source: "atom-probe",
-					channel: channel,
-					tag: tag,
-					prerelease: match(tag, /-(alpha|beta|rc|dev|test)/i) != null,
-					published_at: "",
-					arch: arch,
-					asset_name: asset_name,
-					size: 0,
-					download_url: download_url
-				});
-			' "$resolved_tag" "$channel" "$arch" "$cand" "$raw_dl"
+			print_release_json "atom-probe" "$resolved_tag" "$channel" "$arch" "$cand" "$raw_dl"
 			return 0
 		fi
 	done
 
-	return 1
+	# Mirrors frequently reject HEAD/range probes yet still serve the file, so
+	# hand the first candidate to the downloader instead of failing outright.
+	cand="$(printf '%s\n' $cands | head -n 1)"
+	raw_dl="https://github.com/${REPO}/releases/download/${resolved_tag}/${cand}"
+	log_task "atom: asset probe failed, trying ${cand} anyway"
+	print_release_json "atom-guess" "$resolved_tag" "$channel" "$arch" "$cand" "$raw_dl"
+	return 0
 }
 
 # Resolve channel (or explicit tag) to a release and asset. Prints JSON.
@@ -601,7 +616,11 @@ download_asset() {
 		url="$(prefix_url "$prefix" "$raw_url")"
 		log_task "Download attempt: ${url}"
 		rm -f "$dest"
-		if curl -fSL --connect-timeout 10 --max-time 300 -H "User-Agent: luci-app-wrtbox" \
+		# --retry rides out transient mirror hiccups; the speed guard aborts a
+		# stalled transfer without imposing a hard cap on slow-but-working links.
+		if curl -fSL --retry 2 --retry-delay 1 \
+			--connect-timeout 10 --speed-time 60 --speed-limit 512 --max-time 900 \
+			-H "User-Agent: luci-app-wrtbox" \
 			"$url" -o "$dest" 2>/dev/null && [ -s "$dest" ] && tar -tzf "$dest" >/dev/null 2>&1; then
 			printf '%s' "$url"
 			return 0
@@ -623,7 +642,7 @@ install_core() {
 	local channel="${1:-$(get_uci core_channel stable)}"
 	local req_tag="$2"
 	local info tag asset_name raw_url source_url new_bin old_tag work_dir archive_file
-	local tmp_kb target_kb was_running config_ok
+	local tmp_kb target_kb was_running config_ok archive_kb avail_kb need_kb
 
 	if [ -f "$TASK_LOCK" ]; then
 		local old_pid
@@ -682,9 +701,22 @@ install_core() {
 	log_task "Downloaded ${asset_name} from ${source_url}"
 
 	set_task_state "running" 70 "Extracting and verifying binary..."
-	if ! tar -xzf "$archive_file" -C "$work_dir" 2>/dev/null; then
+	archive_kb="$(du -k "$archive_file" 2>/dev/null | awk '{print $1}')"
+	avail_kb="$(df -k /tmp | awk 'NR==2{print $4}')"
+	need_kb=$(( ${archive_kb:-0} * 3 + 8192 ))
+	if [ "${avail_kb:-0}" -lt "$need_kb" ]; then
 		rm -rf "$work_dir"
-		fail_task "Archive extraction failed (corrupted .tar.gz)"
+		fail_task "Insufficient /tmp space to extract (need about ${need_kb}KB, ${avail_kb}KB free)"
+		return 1
+	fi
+	if ! tar -xzf "$archive_file" -C "$work_dir" 2>/dev/null; then
+		avail_kb="$(df -k /tmp | awk 'NR==2{print $4}')"
+		rm -rf "$work_dir"
+		if [ "${avail_kb:-0}" -lt 4096 ]; then
+			fail_task "No space left on /tmp while extracting (${avail_kb}KB free)"
+		else
+			fail_task "Archive extraction failed (corrupted .tar.gz)"
+		fi
 		return 1
 	fi
 
@@ -866,6 +898,36 @@ test_cdn() {
 	' "$SOURCE_CACHE"
 }
 
+# One-shot diagnostics covering everything that can block a core install.
+diag() {
+	printf 'core-manager revision: %s\n' "$CORE_MANAGER_REV"
+	printf 'curl: %s\n' "$(command -v curl 2>/dev/null || echo MISSING)"
+	if command -v curl >/dev/null 2>&1; then
+		curl --version 2>/dev/null | head -n 1
+	fi
+	printf 'repo: %s\n' "$REPO"
+	printf 'arch: %s\n' "$(detect_arch)"
+	printf 'core path: %s\n' "$CORE_PATH"
+	if [ -x "$CORE_PATH" ]; then
+		printf 'core version: %s\n' "$(get_current_version)"
+	fi
+	printf '/tmp free: %sKB\n' "$(df -k /tmp | awk 'NR==2{print $4}')"
+	printf 'flash free: %sKB\n' "$(df -k /usr/libexec/wrtbox 2>/dev/null | awk 'NR==2{print $4}')"
+
+	printf '\nsource probe (feed reachability):\n'
+	rm -f "$SOURCE_CACHE"
+	probe_sources >/dev/null 2>&1
+	if [ -s "$SOURCE_CACHE" ]; then
+		sed -n '2,$p' "$SOURCE_CACHE" | awk -F'\t' '{ printf "  %sms\t%s\n", $1, $2 }'
+	else
+		printf '  none reachable\n'
+	fi
+
+	printf '\nrelease resolution (stable):\n'
+	fetch_release_info stable '' | sed 's/^/  /' || true
+	printf '\n'
+}
+
 case "$1" in
 	arch)
 		detect_arch
@@ -885,8 +947,11 @@ case "$1" in
 	test_cdn)
 		test_cdn
 		;;
+	diag)
+		diag
+		;;
 	*)
-		echo "Usage: $0 {arch|version|check [channel] [tag] [force]|install [channel] [tag]|uninstall|test_cdn}" >&2
+		echo "Usage: $0 {arch|version|check [channel] [tag] [force]|install [channel] [tag]|uninstall|test_cdn|diag}" >&2
 		exit 1
 		;;
 esac

@@ -47,6 +47,9 @@ msgstr ""
 msgid "Boot Start"
 msgstr ""
 
+msgid "CDN Acceleration"
+msgstr ""
+
 msgid "Cancel"
 msgstr ""
 

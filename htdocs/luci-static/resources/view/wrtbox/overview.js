@@ -113,6 +113,7 @@ return view.extend({
 	coreAutoChecked: false,
 	coreTimer: null,
 	statusPollFn: null,
+	coreSettingsPending: null,
 	coreTask: { status: 'idle', progress: 0, message: '' },
 	coreChannel: 'stable',
 	cdnMode: 'auto',
@@ -279,10 +280,12 @@ return view.extend({
 		els.uninstallBtn.hidden = !st.core_exists;
 		els.uninstallBtn.disabled = busy;
 
-		var channel = st.core_channel || 'stable';
-		if (els.channelSelect.value !== channel) els.channelSelect.value = channel;
-		var mode = st.cdn_mode || 'auto';
-		if (els.cdnSelect.value !== mode) els.cdnSelect.value = mode;
+		if (!this.coreSettingsPending) {
+			var useTesting = (st.core_channel || 'stable') === 'prerelease';
+			if (els.channelToggle.checked !== useTesting) els.channelToggle.checked = useTesting;
+			var useCdn = (st.cdn_mode || 'auto') !== 'off';
+			if (els.cdnToggle.checked !== useCdn) els.cdnToggle.checked = useCdn;
+		}
 
 		this.renderLatestRelease(st);
 	},
@@ -362,23 +365,23 @@ return view.extend({
 			}
 		}, _('Uninstall Core'));
 
-		els.channelSelect = E('select', {
-			'class': 'cbi-input-select',
-			'change': function(ev) { self.saveCoreSettings({ channel: ev.target.value }); }
-		}, [
-			E('option', { 'value': 'stable' }, _('Stable')),
-			E('option', { 'value': 'prerelease' }, _('Testing'))
-		]);
-		els.channelSelect.value = st.core_channel || 'stable';
+		els.channelToggle = E('input', {
+			'id': 'wrtbox-channel-toggle',
+			'type': 'checkbox',
+			'checked': st.core_channel === 'prerelease' ? 'checked' : null,
+			'change': function(ev) {
+				self.saveCoreSettings({ channel: ev.target.checked ? 'prerelease' : 'stable' });
+			}
+		});
 
-		els.cdnSelect = E('select', {
-			'class': 'cbi-input-select',
-			'change': function(ev) { self.saveCoreSettings({ cdn_mode: ev.target.value }); }
-		}, [
-			E('option', { 'value': 'auto' }, _('Auto')),
-			E('option', { 'value': 'off' }, _('Direct'))
-		]);
-		els.cdnSelect.value = st.cdn_mode || 'auto';
+		els.cdnToggle = E('input', {
+			'id': 'wrtbox-cdn-toggle',
+			'type': 'checkbox',
+			'checked': st.cdn_mode === 'off' ? null : 'checked',
+			'change': function(ev) {
+				self.saveCoreSettings({ cdn_mode: ev.target.checked ? 'auto' : 'off' });
+			}
+		});
 
 		var card = E('div', { 'class': 'wrtbox-card wrtbox-core-card wrtbox-card-wide' }, [
 			E('div', { 'class': 'wrtbox-card-head' }, [
@@ -403,8 +406,16 @@ return view.extend({
 				]),
 				E('div', { 'class': 'wrtbox-core-toolbar' }, [
 					E('div', { 'class': 'wrtbox-core-settings' }, [
-						E('label', { 'class': 'wrtbox-field-inline' }, [_('Release Channel'), els.channelSelect]),
-						E('label', { 'class': 'wrtbox-field-inline' }, [_('Download Acceleration'), els.cdnSelect])
+						E('label', { 'class': 'wrtbox-checkbox', 'for': 'wrtbox-channel-toggle' }, [
+							E('span', { 'class': 'wrtbox-field-label' }, _('Release Channel')),
+							els.channelToggle,
+							E('span', {}, _('Testing'))
+						]),
+						E('label', { 'class': 'wrtbox-checkbox', 'for': 'wrtbox-cdn-toggle' }, [
+							E('span', { 'class': 'wrtbox-field-label' }, _('Download Acceleration')),
+							els.cdnToggle,
+							E('span', {}, _('CDN Acceleration'))
+						])
 					]),
 					E('div', { 'class': 'wrtbox-actions' }, [els.installBtn, els.uninstallBtn])
 				]),
@@ -451,7 +462,10 @@ return view.extend({
 		var channel = patch.channel || this.coreChannel;
 		var mode = patch.cdn_mode || this.cdnMode;
 
+		this.setCoreSettingsBusy(true);
+
 		callSaveCoreSettings(channel, mode, this.cdnCustom || '').then(function(res) {
+			self.setCoreSettingsBusy(false);
 			if (!res || !res.ok) {
 				self.setCoreNote(_('Failed: %s').format((res && res.error) || 'unknown'), true);
 				self.refreshCoreCard();
@@ -471,9 +485,17 @@ return view.extend({
 				self.checkCoreUpdate(true);
 			}
 		}).catch(function(err) {
+			self.setCoreSettingsBusy(false);
 			self.setCoreNote(_('Failed: %s').format(err.message || String(err)), true);
 			self.refreshCoreCard();
 		});
+	},
+
+	setCoreSettingsBusy: function(on) {
+		this.coreSettingsPending = on ? true : null;
+		if (!this.coreEls) return;
+		this.coreEls.channelToggle.disabled = !!on;
+		this.coreEls.cdnToggle.disabled = !!on;
 	},
 
 	installCore: function() {
