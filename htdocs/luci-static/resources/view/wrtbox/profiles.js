@@ -254,7 +254,6 @@ return view.extend({
 
 		return E('div', { 'class': 'cbi-map wrtbox-profiles-page' }, [
 			E('div', { 'class': 'wrtbox-page-head' }, [
-				E('h2', {}, _('Subscriptions')),
 				E('div', { 'class': 'wrtbox-toolbar' }, [
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-positive', 'click': function() { self.openProfileModal('local', null); } }, _('Upload JSON')),
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-action', 'click': function() { self.openProfileModal('subscription', null); } }, _('Add Subscription')),
