@@ -509,13 +509,6 @@ return {
 				}
 				return { ok: false, error: 'System logread ring buffer cannot be selectively cleared' };
 			}
-		},
-
-		sync_cron: {
-			call: function() {
-				let rc = system(['/usr/libexec/wrtbox/cron-task.sh', 'sync']);
-				return { ok: rc == 0 };
-			}
 		}
 	}
 };

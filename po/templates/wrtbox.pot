@@ -41,9 +41,6 @@ msgstr ""
 msgid "Auto-filled from clash_api. You can also edit the URL manually."
 msgstr ""
 
-msgid "Auto-Update Core"
-msgstr ""
-
 msgid "Auto-Update Subscriptions"
 msgstr ""
 
@@ -86,6 +83,9 @@ msgstr ""
 msgid "Core binary is missing or not executable. Install it first."
 msgstr ""
 
+msgid "Core binary not installed yet"
+msgstr ""
+
 msgid "Core binary not installed yet (%s)."
 msgstr ""
 
@@ -107,7 +107,7 @@ msgstr ""
 msgid "Core Version"
 msgstr ""
 
-msgid "Cron Schedule"
+msgid "Current Version"
 msgstr ""
 
 msgid "Current: %s (%s)"
@@ -191,6 +191,9 @@ msgstr ""
 msgid "JSON Content"
 msgstr ""
 
+msgid "Latest Version"
+msgstr ""
+
 msgid "Latest: "
 msgstr ""
 
@@ -222,6 +225,9 @@ msgid "No profiles yet."
 msgstr ""
 
 msgid "None"
+msgstr ""
+
+msgid "Not checked yet"
 msgstr ""
 
 msgid "Not Installed"
@@ -428,10 +434,16 @@ msgstr ""
 msgid "Uninstall Core"
 msgstr ""
 
+msgid "Up to date"
+msgstr ""
+
 msgid "Update"
 msgstr ""
 
 msgid "Update All"
+msgstr ""
+
+msgid "Update available"
 msgstr ""
 
 msgid "Update Core"

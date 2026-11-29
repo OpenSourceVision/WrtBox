@@ -344,7 +344,7 @@ return view.extend({
 		}, 5);
 
 		return E('div', { 'class': 'cbi-map wrtbox-overview-page' }, [
-			E('h2', {}, _('Status')),
+			E('h2', {}, _('Overview')),
 			this.overviewContainerEl
 		]);
 	},

@@ -198,12 +198,6 @@ msgstr "服务操作失败，请检查系统日志。"
 msgid "Service did not reach the requested state. Check the system log."
 msgstr "服务未能达到预期状态，请检查系统日志。"
 
-msgid "Auto-Update Core"
-msgstr "自动更新内核"
-
-msgid "Cron Schedule"
-msgstr "Cron 表达式"
-
 msgid "Daily Update Time"
 msgstr "每日更新时间"
 
@@ -455,3 +449,21 @@ msgstr "删除失败：%s"
 
 msgid "Panel Port"
 msgstr "面板端口"
+
+msgid "Current Version"
+msgstr "当前版本"
+
+msgid "Latest Version"
+msgstr "最新版本"
+
+msgid "Not checked yet"
+msgstr "尚未检查"
+
+msgid "Update available"
+msgstr "可更新"
+
+msgid "Up to date"
+msgstr "已是最新"
+
+msgid "Core binary not installed yet"
+msgstr "尚未安装内核"

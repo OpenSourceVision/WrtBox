@@ -5,7 +5,7 @@
  * stylesheet works on dark and light LuCI themes.
  */
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page) {
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page, .wrtbox-modal) {
 	--wrtbox-accent: #3d9ce0;
 	--wrtbox-accent-solid: #2f8bd0;
 	--wrtbox-accent-soft: rgba(61, 156, 224, 0.13);
@@ -22,7 +22,7 @@
 }
 
 @supports (color: color-mix(in srgb, red 50%, blue)) {
-	:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page) {
+	:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page, .wrtbox-modal) {
 		--wrtbox-muted: color-mix(in srgb, currentColor 58%, transparent);
 		--wrtbox-line: color-mix(in srgb, currentColor 16%, transparent);
 		--wrtbox-line-soft: color-mix(in srgb, currentColor 9%, transparent);
@@ -36,6 +36,9 @@
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page) h2 {
 	display: flex;
 	align-items: center;
+	align-self: stretch;
+	width: 100%;
+	box-sizing: border-box;
 	margin: 0.15rem 0 0.85rem;
 	padding: 0;
 	border: 0;
@@ -64,6 +67,9 @@
 }
 
 .wrtbox-page-head h2 {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
 	margin-bottom: 0;
 }
 
@@ -645,6 +651,232 @@
 	background: none;
 }
 
+/* ---------- Core version panel ---------- */
+
+.wrtbox-core-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+/* The version panel is marked in JS: let it use the whole form row. */
+.wrtbox-settings-page .cbi-value.wrtbox-core-row {
+	display: block;
+}
+
+.wrtbox-settings-page .cbi-value.wrtbox-core-row .cbi-value-title,
+.wrtbox-settings-page .cbi-value.wrtbox-core-row .cbi-value-field {
+	display: block;
+	width: auto;
+	max-width: none;
+	min-width: 0;
+	padding: 0;
+}
+
+.wrtbox-settings-page .cbi-value.wrtbox-core-row .cbi-value-title {
+	margin-bottom: 0.55rem;
+}
+
+.wrtbox-version-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+	gap: 0.75rem;
+}
+
+.wrtbox-version-card {
+	min-width: 0;
+	padding: 0.8rem 0.95rem;
+	border: 1px solid var(--wrtbox-line-soft);
+	border-radius: var(--wrtbox-radius-sm);
+	background: var(--wrtbox-surface-strong);
+}
+
+.wrtbox-version-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	color: var(--wrtbox-muted);
+	font-size: 0.78rem;
+}
+
+.wrtbox-version-value {
+	margin-top: 0.3rem;
+	font-size: 0.98rem;
+	font-weight: 600;
+	line-height: 1.4;
+	word-break: break-all;
+}
+
+.wrtbox-version-sub {
+	margin-top: 0.28rem;
+	color: var(--wrtbox-muted);
+	font-size: 0.76rem;
+	line-height: 1.5;
+	word-break: break-word;
+}
+
+.wrtbox-core-note {
+	color: var(--wrtbox-muted);
+	font-size: 0.8rem;
+}
+
+.wrtbox-core-note.is-error {
+	color: var(--wrtbox-danger);
+}
+
+.wrtbox-core-progress {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	color: var(--wrtbox-muted);
+	font-size: 0.78rem;
+}
+
+.wrtbox-core-progress progress {
+	width: 100%;
+	height: 0.4rem;
+	border-radius: 999px;
+	accent-color: var(--wrtbox-accent);
+}
+
+/* ---------- CDN test results ---------- */
+
+.wrtbox-cdn-result {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	padding: 0.7rem 0.85rem;
+	border: 1px solid var(--wrtbox-line-soft);
+	border-radius: var(--wrtbox-radius-sm);
+	background: var(--wrtbox-surface);
+}
+
+.wrtbox-cdn-summary {
+	color: var(--wrtbox-muted);
+	font-size: 0.8rem;
+}
+
+.wrtbox-cdn-summary.is-error {
+	color: var(--wrtbox-danger);
+}
+
+.wrtbox-cdn-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 0.35rem 0.6rem;
+}
+
+.wrtbox-cdn-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-width: 0;
+	padding: 0.28rem 0.55rem;
+	border: 1px solid var(--wrtbox-line-soft);
+	border-radius: 6px;
+	background: var(--wrtbox-surface-strong);
+	font-size: 0.76rem;
+}
+
+.wrtbox-cdn-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.wrtbox-cdn-lat {
+	flex: 0 0 auto;
+	color: var(--wrtbox-success);
+	font-variant-numeric: tabular-nums;
+}
+
+.wrtbox-cdn-item.is-failed {
+	opacity: 0.65;
+}
+
+.wrtbox-cdn-item.is-failed .wrtbox-cdn-lat {
+	color: var(--wrtbox-danger);
+}
+
+/* ---------- Modal dialogs ---------- */
+
+.wrtbox-modal {
+	padding: 0.25rem 0.15rem;
+}
+
+.wrtbox-modal .wrtbox-field {
+	display: grid;
+	grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr);
+	gap: 0.4rem 1rem;
+	align-items: start;
+	padding: 0.65rem 0;
+	border-top: 1px solid var(--wrtbox-line-soft);
+}
+
+.wrtbox-modal .wrtbox-field:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.wrtbox-modal .wrtbox-field-label {
+	padding-top: 0.5rem;
+	color: var(--wrtbox-muted);
+	font-size: 0.83rem;
+}
+
+.wrtbox-modal .wrtbox-field-control {
+	min-width: 0;
+}
+
+.wrtbox-modal input[type='text'],
+.wrtbox-modal input[type='url'],
+.wrtbox-modal input[type='password'] {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+.wrtbox-modal textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 16rem;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.82rem;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.wrtbox-modal input[type='file'] {
+	max-width: 100%;
+}
+
+.wrtbox-modal .wrtbox-field-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 0.45rem;
+}
+
+.wrtbox-modal .wrtbox-modal-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 1.1rem;
+	padding-top: 0.9rem;
+	border-top: 1px solid var(--wrtbox-line-soft);
+}
+
+.wrtbox-modal .alert-message {
+	margin: 0.4rem 0 0;
+}
+
+/* `hidden` must win over the display rules above. */
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-settings-page, .wrtbox-log-page, .wrtbox-modal) [hidden] {
+	display: none !important;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {
@@ -670,5 +902,14 @@
 
 	.wrtbox-tiles {
 		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+	}
+
+	.wrtbox-modal .wrtbox-field {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.2rem;
+	}
+
+	.wrtbox-modal .wrtbox-field-label {
+		padding-top: 0;
 	}
 }

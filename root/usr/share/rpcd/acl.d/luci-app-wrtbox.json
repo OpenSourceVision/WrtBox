@@ -28,8 +28,7 @@
 					"activate_profile",
 					"update_subscription",
 					"save_sub_settings",
-					"clear_logs",
-					"sync_cron"
+					"clear_logs"
 				]
 			},
 			"uci": [ "wrtbox" ]

@@ -3,7 +3,6 @@
 'require form';
 'require rpc';
 
-var callSyncCron = rpc.declare({ object: 'luci.wrtbox', method: 'sync_cron' });
 var callGetStatus = rpc.declare({ object: 'luci.wrtbox', method: 'get_status' });
 var callCheckCoreUpdate = rpc.declare({ object: 'luci.wrtbox', method: 'check_core_update', params: ['channel'] });
 var callInstallCore = rpc.declare({ object: 'luci.wrtbox', method: 'install_core', params: ['channel', 'tag'] });
@@ -19,22 +18,6 @@ function loadStylesheet() {
 	link.rel = 'stylesheet';
 	link.href = '/luci-static/resources/wrtbox.css';
 	document.head.appendChild(link);
-}
-
-function parseCronTime(value) {
-	var fields = String(value || '').trim().split(/\s+/);
-	if (fields.length !== 5 || !/^\d{1,2}$/.test(fields[0]) || !/^\d{1,2}$/.test(fields[1])) return null;
-	var minute = Number(fields[0]), hour = Number(fields[1]);
-	if (minute > 59 || hour > 23) return null;
-	return {
-		time: (hour < 10 ? '0' : '') + hour + ':' + (minute < 10 ? '0' : '') + minute,
-		daily: fields[2] === '*' && fields[3] === '*' && fields[4] === '*'
-	};
-}
-
-function dailyCronFromTime(value) {
-	var match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || '');
-	return match ? Number(match[2]) + ' ' + Number(match[1]) + ' * * *' : null;
 }
 
 return view.extend({
@@ -100,15 +83,75 @@ return view.extend({
 		o.default = 'https://ghfast.top/';
 		o.depends('cdn_enabled', '1');
 
-		var cdnResult = E('div', {});
-		var updateInfo = E('div', {}, st.core_exists
-			? _('Current: %s (%s)').format(st.core_version || st.core_tag || _('Installed'), st.arch || '-')
-			: _('Core binary not installed yet (%s).').format(st.arch || '-'));
+		var coreNote = E('div', { 'class': 'wrtbox-core-note', 'hidden': true });
+		var cdnResult = E('div', { 'class': 'wrtbox-cdn-result', 'hidden': true });
 		var progressBar = E('progress', { 'max': '100', 'value': '0' });
 		var progressMessage = E('span', {});
-		var progressBox = E('div', { 'hidden': true }, [progressBar, progressMessage]);
+		var progressBox = E('div', { 'class': 'wrtbox-core-progress', 'hidden': true }, [progressBar, progressMessage]);
+		var latestBadge = E('span', { 'class': 'wrtbox-pill', 'hidden': true });
+		var currentValueEl = E('div', { 'class': 'wrtbox-version-value' });
+		var currentSubEl = E('div', { 'class': 'wrtbox-version-sub' });
+		var latestValueEl = E('div', { 'class': 'wrtbox-version-value' }, '—');
+		var latestSubEl = E('div', { 'class': 'wrtbox-version-sub' }, _('Not checked yet'));
 		var pendingUninstall = false;
 		var installBtn;
+
+		function setNote(text, isError) {
+			coreNote.hidden = !text;
+			coreNote.classList.toggle('is-error', !!isError);
+			coreNote.textContent = text || '';
+		}
+
+		function setBadge(state) {
+			var labels = {
+				update: _('Update available'),
+				latest: _('Up to date')
+			};
+			var classes = { update: 'is-warning', latest: 'is-active' };
+			if (!state) { latestBadge.hidden = true; return; }
+			latestBadge.hidden = false;
+			latestBadge.className = 'wrtbox-pill' + (classes[state] ? ' ' + classes[state] : '');
+			latestBadge.textContent = labels[state];
+		}
+
+		function normalizeVersion(value) {
+			return String(value || '')
+				.toLowerCase()
+				.replace(/^v/, '')
+				.replace(/-ref1nd$/, '')
+				.replace(/[^0-9a-z.]+/g, '');
+		}
+
+		function evaluateRelease(release) {
+			latestValueEl.textContent = release.tag || '-';
+			var meta = [];
+			if (release.asset_name) meta.push(release.asset_name);
+			meta.push(release.prerelease ? _('Testing') : _('Stable'));
+			latestSubEl.textContent = meta.join(' · ');
+			if (!st.core_exists) { setBadge(null); return; }
+			var current = normalizeVersion(st.core_tag || st.core_version || '');
+			var latest = normalizeVersion(release.tag || '');
+			/* Tags carry a channel prefix (`alpha-1.15.0-alpha.15`) while the
+			   installed version does not, so compare the common tail. */
+			var same = current !== '' && latest !== '' &&
+				(current === latest || (Math.min(current.length, latest.length) >= 6 &&
+					(current.indexOf(latest) >= 0 || latest.indexOf(current) >= 0)));
+			setBadge(same ? 'latest' : 'update');
+		}
+
+		function applyCoreStatus(status) {
+			st = status || {};
+			currentValueEl.textContent = st.core_exists
+				? (st.core_version || st.core_tag || _('Installed'))
+				: _('Not Installed');
+			currentSubEl.textContent = st.core_exists
+				? ((st.arch || '-') + ' · ' + (st.core_channel === 'prerelease' ? _('Testing') : _('Stable')))
+				: _('Core binary not installed yet');
+			uninstallBtn.hidden = !st.core_exists;
+			installBtn.textContent = st.core_exists ? _('Update Core') : _('Install Core');
+			if (self.latestRelease && self.latestRelease.tag) evaluateRelease(self.latestRelease);
+			else setBadge(null);
+		}
 		var uninstallBtn = E('button', {
 			'type': 'button', 'class': 'cbi-button cbi-button-negative',
 			'hidden': !st.core_exists,
@@ -130,14 +173,15 @@ return view.extend({
 				callUninstallCore().then(function(res) {
 					uninstallBtn.disabled = false;
 					if (!res || !res.ok) {
-						updateInfo.textContent = _('Failed: %s').format((res && res.error) || 'unknown');
+						setNote(_('Failed: %s').format((res && res.error) || 'unknown'), true);
 						return;
 					}
 					self.latestRelease = null;
-					uninstallBtn.hidden = true;
-					installBtn.textContent = _('Install Core');
 					progressBox.hidden = true;
-					updateInfo.textContent = _('Core uninstalled.');
+					latestValueEl.textContent = '—';
+					latestSubEl.textContent = _('Not checked yet');
+					setNote(_('Core uninstalled.'));
+					return callGetStatus().then(function(ns) { applyCoreStatus(ns); });
 				});
 			}
 		}, _('Uninstall Core'));
@@ -151,13 +195,14 @@ return view.extend({
 				self.syncCdnFromForm().then(function() { return callInstallCore(channel, tag); }).then(function(res) {
 					installBtn.disabled = false;
 					if (!res || !res.ok) {
-						updateInfo.textContent = _('Failed: %s').format((res && res.error) || 'unknown');
+						setNote(_('Failed: %s').format((res && res.error) || 'unknown'), true);
 						return;
 					}
+					setNote('');
 					startPolling();
 				}).catch(function(err) {
 					installBtn.disabled = false;
-					updateInfo.textContent = _('Failed: %s').format(err.message || String(err));
+					setNote(_('Failed: %s').format(err.message || String(err)), true);
 				});
 			}
 		}, st.core_exists ? _('Update Core') : _('Install Core'));
@@ -176,13 +221,7 @@ return view.extend({
 					if (t.status === 'success' || t.status === 'error') {
 						clearInterval(self.taskPollTimer);
 						self.taskPollTimer = null;
-						if (t.status === 'success') callGetStatus().then(function(ns) {
-							if (ns && ns.core_exists) {
-								installBtn.textContent = _('Update Core');
-								uninstallBtn.hidden = false;
-								updateInfo.textContent = _('Current: %s (%s)').format(ns.core_version || ns.core_tag || _('Installed'), ns.arch || '-');
-							}
-						});
+						if (t.status === 'success') callGetStatus().then(function(ns) { applyCoreStatus(ns); });
 					}
 				});
 			};
@@ -197,23 +236,25 @@ return view.extend({
 				'click': function() {
 					var btn = checkBtn;
 					btn.disabled = true;
-					updateInfo.textContent = _('Checking...');
+					setNote(_('Checking...'));
+					latestSubEl.textContent = _('Checking...');
 					self.syncCdnFromForm().then(function() { return callCheckCoreUpdate(self.getChannelFromForm()); }).then(function(res) {
 						btn.disabled = false;
 						if (!res || !res.ok) {
-							updateInfo.textContent = _('Check failed: %s').format((res && res.error) || 'unknown');
+							setNote(_('Check failed: %s').format((res && res.error) || 'unknown'), true);
+							latestValueEl.textContent = '—';
+							latestSubEl.textContent = _('Not checked yet');
 							return;
 						}
 						self.latestRelease = res;
-						updateInfo.innerHTML = '';
-						updateInfo.appendChild(E('strong', {}, _('Latest: ')));
-						updateInfo.appendChild(E('code', {}, res.tag || '-'));
-						updateInfo.appendChild(document.createTextNode(' (' + (res.prerelease ? _('Testing') : _('Stable')) + ')'));
-						if (res.asset_name) updateInfo.appendChild(document.createTextNode(' ' + res.asset_name));
-						installBtn.textContent = _('Install (%s)').format(res.tag);
+						evaluateRelease(res);
+						setNote('');
+						if (!st.core_exists) installBtn.textContent = _('Install (%s)').format(res.tag);
 					}).catch(function(err) {
 						btn.disabled = false;
-						updateInfo.textContent = _('Check failed: %s').format(err.message || String(err));
+						setNote(_('Check failed: %s').format(err.message || String(err)), true);
+						latestValueEl.textContent = '—';
+						latestSubEl.textContent = _('Not checked yet');
 					});
 				}
 			}, _('Check'));
@@ -223,84 +264,85 @@ return view.extend({
 					var urlOpt = self.mapObj.lookupOption('cdn_url', 'main');
 					var url = urlOpt && urlOpt[0] ? (urlOpt[0].formvalue('main') || '').trim() : '';
 					testBtn.disabled = true;
-					cdnResult.textContent = _('Testing all CDNs...');
+					cdnResult.hidden = false;
+					cdnResult.innerHTML = '';
+					cdnResult.appendChild(E('div', { 'class': 'wrtbox-cdn-summary' }, _('Testing all CDNs...')));
 					callTestCdn(url).then(function(res) {
 						testBtn.disabled = false;
 						cdnResult.innerHTML = '';
 						if (!res || !res.ok || !res.best_url) {
-							cdnResult.textContent = (res && res.error) || _('All CDN nodes failed or timed out');
+							cdnResult.appendChild(E('div', { 'class': 'wrtbox-cdn-summary is-error' },
+								(res && res.error) || _('All CDN nodes failed or timed out')));
 							return;
 						}
 						var enabledOpt = self.mapObj.lookupOption('cdn_enabled', 'main');
-					if (enabledOpt && enabledOpt[0] && enabledOpt[0].getUIElement) {
-						var enabledEl = enabledOpt[0].getUIElement('main');
-						if (enabledEl && enabledEl.setValue) enabledEl.setValue('1');
-					}
-					if (urlOpt && urlOpt[0] && urlOpt[0].getUIElement) {
-						var urlEl = urlOpt[0].getUIElement('main');
-						if (urlEl && urlEl.setValue) urlEl.setValue(res.best_url);
-					}
-					cdnResult.appendChild(E('p', {}, _('Fastest: %s (%d ms, %d/%d available)').format(res.best_url, res.best_latency_ms || 0, res.available || 0, res.tested || 0)));
-					if (res.results && res.results.length) cdnResult.appendChild(E('div', {}, res.results.map(function(item) {
-						var label = item.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-						return E('p', {}, item.ok ? label + ' (' + item.latency_ms + ' ms)' : label + ' (' + _('Failed') + ')');
-					})));
+						if (enabledOpt && enabledOpt[0] && enabledOpt[0].getUIElement) {
+							var enabledEl = enabledOpt[0].getUIElement('main');
+							if (enabledEl && enabledEl.setValue) enabledEl.setValue('1');
+						}
+						if (urlOpt && urlOpt[0] && urlOpt[0].getUIElement) {
+							var urlEl = urlOpt[0].getUIElement('main');
+							if (urlEl && urlEl.setValue) urlEl.setValue(res.best_url);
+						}
+						cdnResult.appendChild(E('div', { 'class': 'wrtbox-cdn-summary' },
+							_('Fastest: %s (%d ms, %d/%d available)').format(res.best_url, res.best_latency_ms || 0, res.available || 0, res.tested || 0)));
+						if (res.results && res.results.length) {
+							var list = E('div', { 'class': 'wrtbox-cdn-list' });
+							res.results.slice().sort(function(a, b) {
+								if (!!a.ok !== !!b.ok) return a.ok ? -1 : 1;
+								return (a.ok ? (a.latency_ms || 0) : 0) - (b.ok ? (b.latency_ms || 0) : 0);
+							}).forEach(function(item) {
+								var label = item.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+								list.appendChild(E('div', { 'class': 'wrtbox-cdn-item' + (item.ok ? '' : ' is-failed') }, [
+									E('span', { 'class': 'wrtbox-cdn-name' }, label),
+									E('span', { 'class': 'wrtbox-cdn-lat' }, item.ok ? (item.latency_ms + ' ms') : _('Failed'))
+								]));
+							});
+							cdnResult.appendChild(list);
+						}
 					}).catch(function(err) {
 						testBtn.disabled = false;
-						cdnResult.textContent = _('Failed: %s').format(err.message || String(err));
+						cdnResult.innerHTML = '';
+						cdnResult.appendChild(E('div', { 'class': 'wrtbox-cdn-summary is-error' },
+							_('Failed: %s').format(err.message || String(err))));
 					});
 				}
 			}, _('Test CDN'));
-			return E('div', {}, [
-				E('div', {}, [testBtn, ' ', checkBtn, ' ', installBtn, ' ', uninstallBtn]),
-				cdnResult, updateInfo, progressBox
+			return E('div', { 'class': 'wrtbox-core-panel' }, [
+				E('div', { 'class': 'wrtbox-version-grid' }, [
+					E('div', { 'class': 'wrtbox-version-card' }, [
+						E('div', { 'class': 'wrtbox-version-label' }, _('Current Version')),
+						currentValueEl,
+						currentSubEl
+					]),
+					E('div', { 'class': 'wrtbox-version-card' }, [
+						E('div', { 'class': 'wrtbox-version-label' }, [
+							E('span', {}, _('Latest Version')),
+							latestBadge
+						]),
+						latestValueEl,
+						latestSubEl
+					])
+				]),
+				E('div', { 'class': 'wrtbox-actions' }, [testBtn, checkBtn, installBtn, uninstallBtn]),
+				coreNote,
+				cdnResult,
+				progressBox
 			]);
-		};
-
-		o = s.option(form.Flag, 'core_auto_update', _('Auto-Update Core'));
-		o.default = '0';
-		o = s.option(form.Value, 'core_update_cron', _('Daily Update Time'));
-		o.default = '0 4 * * 1';
-		o.rmempty = false;
-		o.depends('core_auto_update', '1');
-		var renderCronWidget = o.renderWidget;
-		o.renderWidget = function(section_id, option_index, cfgvalue) {
-			var cronInfo = parseCronTime(cfgvalue || this.default);
-			var widget = renderCronWidget.call(this, section_id, option_index, cfgvalue);
-			widget.type = 'time';
-			widget.step = '60';
-			widget.required = true;
-			widget.value = cronInfo ? cronInfo.time : '';
-			return E('div', {}, [
-				widget,
-				E('div', {
-					'class': 'cbi-value-description' + (!cronInfo || !cronInfo.daily ? ' is-warning' : '')
-				}, cronInfo
-					? (cronInfo.daily ? _('Runs every day at the router local time.') : _('This schedule is not daily; saving will change it to daily.'))
-					: _('This schedule cannot be shown as a time. Choose a daily time before enabling auto-update.'))
-			]);
-		};
-		o.validate = function(section_id, value) {
-			return dailyCronFromTime(value) ? true : _('Please choose a valid daily update time.');
-		};
-		var writeCronValue = o.write;
-		o.write = function(section_id, value) {
-			var cron = dailyCronFromTime(value);
-			return cron ? writeCronValue.call(this, section_id, cron) : false;
 		};
 
 		if (task && task.status === 'running') startPolling();
 
 		/* form.Map.render() is asynchronous; wait for its DOM before building the view. */
 		return m.render().then(function(formEl) {
+			/* The core panel needs the full row instead of the option field column. */
+			var panel = formEl.querySelector('.wrtbox-core-panel');
+			var row = panel && panel.closest('.cbi-value');
+			if (row) row.classList.add('wrtbox-core-row');
 			return E('div', { 'class': 'cbi-map wrtbox-settings-page' }, [
 				E('h2', {}, _('Core')),
 				formEl
 			]);
 		});
-	},
-
-	handleSaveApply: function(ev, mode) {
-		return this.super('handleSaveApply', [ev, mode]).then(function() { return callSyncCron(); });
 	}
 });
