@@ -9,7 +9,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="3"
+CORE_MANAGER_REV="4"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -291,7 +291,7 @@ fetch_via_atom() {
 
 	resolved_tag="$(ucode -e '
 		let fs = require("fs");
-		let xml = fs.read(ARGV[0]) || "";
+		let xml = fs.readfile(ARGV[0]) || "";
 		let channel = ARGV[1];
 		let target = ARGV[2];
 		let entries = [];
@@ -348,7 +348,7 @@ fetch_via_atom() {
 	   grep -q '/releases/download/' "$assets_tmp" 2>/dev/null; then
 		ucode -e '
 			let fs = require("fs");
-			let html = fs.read(ARGV[0]) || "";
+			let html = fs.readfile(ARGV[0]) || "";
 			let tag = ARGV[1];
 			let arch = ARGV[2];
 			let channel = ARGV[3];
@@ -503,7 +503,7 @@ fetch_release_info() {
 		[ "$tr_first" = "[" ] || continue
 		ucode -e '
 			let fs = require("fs");
-			let raw = fs.read(ARGV[0]) || "[]";
+			let raw = fs.readfile(ARGV[0]) || "[]";
 			let channel = ARGV[1];
 			let target_tag = ARGV[2];
 			let arch = ARGV[3];
@@ -893,7 +893,7 @@ test_cdn() {
 	probe_sources >/dev/null
 	ucode -e '
 		let fs = require("fs");
-		let lines = split(fs.read(ARGV[0]) || "", "\n");
+		let lines = split(fs.readfile(ARGV[0]) || "", "\n");
 		let results = [];
 		for (let i = 1; i < length(lines); i++) {
 			let line = trim(lines[i]);
