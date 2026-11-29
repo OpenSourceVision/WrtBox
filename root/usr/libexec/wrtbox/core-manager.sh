@@ -9,7 +9,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="2"
+CORE_MANAGER_REV="3"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -193,16 +193,24 @@ probe_sources() {
 # Ordered download sources: optional custom prefix, mirrors by measured
 # latency and finally the direct GitHub endpoint.
 ordered_sources() {
-	local mode custom
+	local mode custom probed
 	mode="$(get_uci cdn_mode auto)"
 	custom="$(get_uci cdn_custom '')"
 	if [ "$mode" = "off" ]; then
 		printf 'direct\n'
 		return 0
 	fi
+	probed="$(probe_sources | awk '{ print $2 }')"
 	{
 		[ -n "$custom" ] && printf '%s\n' "$custom"
-		probe_sources | awk '{ print $2 }'
+		if [ -n "$probed" ]; then
+			printf '%s\n' "$probed"
+		else
+			# The probe uses strict timeouts; a mirror that answers slowly
+			# is still usable by the downloader. Never degrade to direct
+			# GitHub only, which is unreachable on many networks.
+			printf '%s\n' $DEFAULT_CDNS
+		fi
 		printf 'direct\n'
 	} | awk 'NF && !seen[$0]++'
 }
