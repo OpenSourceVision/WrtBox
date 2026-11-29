@@ -404,18 +404,6 @@ return view.extend({
 				E('div', { 'class': 'wrtbox-core-head-tools' }, [els.badge, refreshBtn])
 			]),
 			E('div', { 'class': 'wrtbox-core-panel' }, [
-				E('div', { 'class': 'wrtbox-version-grid' }, [
-					E('div', { 'class': 'wrtbox-version-card' }, [
-						E('div', { 'class': 'wrtbox-version-label' }, _('Current Version')),
-						els.currentValue,
-						els.currentSub
-					]),
-					E('div', { 'class': 'wrtbox-version-card is-latest' }, [
-						E('div', { 'class': 'wrtbox-version-label' }, _('Latest Version')),
-						els.latestValue,
-						els.latestSub
-					])
-				]),
 				E('div', { 'class': 'wrtbox-core-options' }, [
 					E('label', { 'class': 'wrtbox-option', 'for': 'wrtbox-channel-toggle' }, [
 						E('span', { 'class': 'wrtbox-option-text' }, [
@@ -430,6 +418,18 @@ return view.extend({
 							els.cdnState
 						]),
 						els.cdnToggle
+					])
+				]),
+				E('div', { 'class': 'wrtbox-version-grid' }, [
+					E('div', { 'class': 'wrtbox-version-card' }, [
+						E('div', { 'class': 'wrtbox-version-label' }, _('Current Version')),
+						els.currentValue,
+						els.currentSub
+					]),
+					E('div', { 'class': 'wrtbox-version-card is-latest' }, [
+						E('div', { 'class': 'wrtbox-version-label' }, _('Latest Version')),
+						els.latestValue,
+						els.latestSub
 					])
 				]),
 				els.progressBox,
