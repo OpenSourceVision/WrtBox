@@ -1,12 +1,18 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wrtbox
-PKG_VERSION:=1.0.0
-# Bump the package revision on every commit so a rebuilt .apk is always a
-# different version: apk then replaces the old one instead of keeping it, and
-# the installed revision is visible in `apk info`. Pass
-# WRTBOX_LOCAL_REV=<n> to force a unique revision for local builds.
-PKG_RELEASE:=$(if $(WRTBOX_LOCAL_REV),$(WRTBOX_LOCAL_REV),$(shell git rev-list --count HEAD 2>/dev/null || echo 1))
+# Version defaults to the build timestamp (YYMMDD_HHMM): whatever time the
+# package is built at becomes its version. apk's version grammar forbids '_'
+# before digits, so the packaged version swaps it for '.' (261129.1455) while
+# release tags keep the underscore form. Pass WRTBOX_BUILD_VERSION=<v> to pin
+# a specific timestamp (CI does this so the tag matches the built package).
+WRTBOX_BUILD_VERSION:=$(if $(WRTBOX_BUILD_VERSION),$(WRTBOX_BUILD_VERSION),$(shell date +%y%m%d_%H%M))
+PKG_VERSION:=$(subst _,.,$(WRTBOX_BUILD_VERSION))
+# No -r<revision> suffix: the build timestamp alone is the version, so the
+# package file is named e.g. luci-app-wrtbox-261129.1455.apk. Must be defined
+# empty explicitly because luci.mk defaults PKG_RELEASE to 1. Two builds
+# inside the same minute share one version by design.
+PKG_RELEASE:=
 
 LUCI_TITLE:=LuCI support for WRTBox (sing-box Community Edition)
 LUCI_DESCRIPTION:=Web interface and automation manager for reF1nd sing-box Community Edition with independent core management, CDN acceleration, and JSON subscription hot-reload.

@@ -9,7 +9,7 @@ on:
         type: string
         default: ""
       release_tag:
-        description: "Release 标签（留空则使用 v<版本>-build.<运行编号>）"
+        description: "Release 标签（留空则使用构建时间，格式 YYMMDD_HHMM）"
         required: false
         type: string
         default: ""
@@ -189,6 +189,10 @@ jobs:
           set -euo pipefail
           cd sdk
 
+          # Pin the build timestamp once so the package version and the
+          # release tag (derived later) describe the same build.
+          echo "WRTBOX_BUILD_VERSION=$(date +%y%m%d_%H%M)" >> "$GITHUB_ENV"
+
           ccache --zero-stats >/dev/null 2>&1 || true
           ccache --max-size="$CCACHE_MAXSIZE"
 
@@ -230,18 +234,15 @@ jobs:
 
           ls -lh out/
 
-          PKG_VER="$(
-            sed -n 's/^PKG_VERSION:=//p' Makefile |
-              head -n 1 |
-              tr -d '[:space:]'
-          )"
-          PKG_VER="${PKG_VER:-1.0.0}"
+          # The version is the build timestamp pinned when compilation started
+          # (YYMMDD_HHMM); the packaged form swaps '_' for '.' per apk grammar.
+          PKG_VER="${WRTBOX_BUILD_VERSION:-$(date +%y%m%d_%H%M)}"
 
           REQ_TAG="${{ inputs.release_tag }}"
           if [ -n "$REQ_TAG" ]; then
             TAG="$REQ_TAG"
           else
-            TAG="v${PKG_VER}-build.${{ github.run_number }}"
+            TAG="$PKG_VER"
           fi
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
