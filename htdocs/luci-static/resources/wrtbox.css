@@ -848,28 +848,6 @@
 	word-break: break-all;
 }
 
-.wrtbox-icon-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.4rem;
-	height: 1.4rem;
-	padding: 0;
-	border: 1px solid var(--wrtbox-line-soft);
-	border-radius: 50%;
-	background: transparent;
-	color: var(--wrtbox-muted);
-	font-size: 0.85rem;
-	line-height: 1;
-	cursor: pointer;
-}
-
-.wrtbox-icon-btn:hover {
-	border-color: var(--wrtbox-line);
-	background: var(--wrtbox-surface-strong);
-	color: var(--wrtbox-accent);
-}
-
 /* ---------- Modal dialogs ---------- */
 
 .wrtbox-modal {

@@ -255,10 +255,18 @@ function checkRunning(ch) {
  */
 function startCheck(ch, force) {
 	let out = CHECK_PREFIX + ch + '.json';
+	let tmp = out + '.tmp';
 	let lock = CHECK_PREFIX + ch + '.lock';
-	let inner = sprintf('rm -f %s; echo $$ > %s; %s check %s "" %s > %s 2>/dev/null; rm -f %s',
-		shellQuote(out), shellQuote(lock), CORE_MANAGER, shellQuote(ch), force,
-		shellQuote(out), shellQuote(lock));
+	/* The lock must carry the pid of the process that actually runs the check.
+	 * $$ inside a backgrounded subshell is the wrapper shell's pid, which exits
+	 * immediately, so checkRunning() would report false while the job is still
+	 * fetching and the first poll would see a tag-less result ("unknown").
+	 * The inner sh writes its own pid and execs the manager, keeping that pid.
+	 * The result is renamed into place so pollers never read a partial file. */
+	let inner = sprintf('rm -f %s %s %s; /bin/sh -c %s %s %s check %s "" %s > %s 2>/dev/null; mv -f %s %s; rm -f %s',
+		shellQuote(out), shellQuote(tmp), shellQuote(lock),
+		shellQuote('echo $$ > "$0"; exec "$@"'), shellQuote(lock), CORE_MANAGER, shellQuote(ch), force,
+		shellQuote(tmp), shellQuote(tmp), shellQuote(out), shellQuote(lock));
 
 	system(['/bin/sh', '-c', '(' + inner + ') >/dev/null 2>&1 &']);
 }

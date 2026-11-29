@@ -116,7 +116,6 @@ return view.extend({
 	coreEls: null,
 	coreLatest: null,
 	coreChecking: false,
-	coreAutoChecked: false,
 	coreTimer: null,
 	statusPollFn: null,
 	coreSettingsPending: null,
@@ -282,6 +281,8 @@ return view.extend({
 			: _('Core binary not installed yet');
 
 		var busy = this.coreTaskRunning();
+		els.checkBtn.textContent = this.coreChecking ? _('Checking...') : _('Check for updates');
+		els.checkBtn.disabled = busy || this.coreChecking;
 		els.installBtn.textContent = busy ? _('Processing...') : this.coreInstallLabel(st);
 		els.installBtn.disabled = busy;
 		els.uninstallBtn.hidden = !st.core_exists;
@@ -332,10 +333,10 @@ return view.extend({
 		els.progressMessage = E('span', {});
 		els.progressBox = E('div', { 'class': 'wrtbox-core-progress', 'hidden': true }, [els.progressBar, els.progressMessage]);
 
-		var refreshBtn = E('button', {
-			'type': 'button', 'class': 'wrtbox-icon-btn', 'title': _('Check for updates'),
+		els.checkBtn = E('button', {
+			'type': 'button', 'class': 'cbi-button cbi-button-action',
 			'click': function() { self.checkCoreUpdate(false, true); }
-		}, '↻');
+		}, _('Check for updates'));
 
 		els.installBtn = E('button', {
 			'type': 'button', 'class': 'cbi-button cbi-button-positive',
@@ -401,7 +402,7 @@ return view.extend({
 		var card = E('div', { 'class': 'wrtbox-card wrtbox-core-card wrtbox-card-wide' }, [
 			E('div', { 'class': 'wrtbox-card-head' }, [
 				E('h3', {}, _('Core')),
-				E('div', { 'class': 'wrtbox-core-head-tools' }, [els.badge, refreshBtn])
+				E('div', { 'class': 'wrtbox-core-head-tools' }, [els.badge])
 			]),
 			E('div', { 'class': 'wrtbox-core-panel' }, [
 				E('div', { 'class': 'wrtbox-core-options' }, [
@@ -439,7 +440,7 @@ return view.extend({
 						E('span', {}, _('Core Binary Path')),
 						E('code', {}, '/usr/libexec/wrtbox/sing-box')
 					]),
-					E('div', { 'class': 'wrtbox-actions' }, [els.installBtn, els.uninstallBtn])
+					E('div', { 'class': 'wrtbox-actions' }, [els.checkBtn, els.installBtn, els.uninstallBtn])
 				])
 			])
 		]);
@@ -521,10 +522,9 @@ return view.extend({
 			self.setCoreNote(_('Settings saved.'));
 			setTimeout(function() { self.setCoreNote(''); }, 2500);
 			self.refreshCoreCard();
-			if (patch.channel) {
-				self.coreLatest = null;
-				self.checkCoreUpdate(true);
-			}
+			/* Channel switch invalidates the cached release; the user triggers
+			 * the next check manually with the check button. */
+			if (patch.channel) self.coreLatest = null;
 		}).catch(function(err) {
 			self.setCoreSettingsBusy(false);
 			self.setCoreNote(_('Failed: %s').format(err.message || String(err)), true);
@@ -602,8 +602,8 @@ return view.extend({
 					self.coreTimer = null;
 					if (task.status === 'success') {
 						self.setCoreNote(task.message || _('Done.'));
+						self.coreLatest = null;
 						self.refreshStatus();
-						self.checkCoreUpdate(true);
 					} else {
 						self.setCoreNote(task.message || _('Failed'), true);
 						self.refreshStatus();
@@ -841,11 +841,6 @@ return view.extend({
 			return self.refreshStatus();
 		};
 		poll.add(this.statusPollFn, 10);
-
-		if (!this.coreAutoChecked) {
-			this.coreAutoChecked = true;
-			setTimeout(function() { self.checkCoreUpdate(true); }, 400);
-		}
 
 		return E('div', { 'class': 'cbi-map wrtbox-overview-page' }, [
 			this.overviewContainerEl
