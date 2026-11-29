@@ -29,10 +29,10 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-msgid "All CDN nodes failed or timed out"
+msgid "Arch"
 msgstr ""
 
-msgid "Arch"
+msgid "Auto"
 msgstr ""
 
 msgid "Auto-filled from API service config. You can also edit the URL manually."
@@ -44,19 +44,19 @@ msgstr ""
 msgid "Auto-Update Subscriptions"
 msgstr ""
 
+msgid "Boot Start"
+msgstr ""
+
 msgid "Cancel"
-msgstr ""
-
-msgid "CDN Acceleration"
-msgstr ""
-
-msgid "CDN URL"
 msgstr ""
 
 msgid "Check"
 msgstr ""
 
 msgid "Check failed: %s"
+msgstr ""
+
+msgid "Check for updates"
 msgstr ""
 
 msgid "Checking..."
@@ -95,12 +95,6 @@ msgstr ""
 msgid "Core Log"
 msgstr ""
 
-msgid "Core Management"
-msgstr ""
-
-msgid "Core Settings"
-msgstr ""
-
 msgid "Core uninstalled."
 msgstr ""
 
@@ -122,7 +116,13 @@ msgstr ""
 msgid "Delete failed: %s"
 msgstr ""
 
+msgid "Direct"
+msgstr ""
+
 msgid "Done."
+msgstr ""
+
+msgid "Download Acceleration"
 msgstr ""
 
 msgid "Edit"
@@ -138,9 +138,6 @@ msgid "Failed"
 msgstr ""
 
 msgid "Failed: %s"
-msgstr ""
-
-msgid "Fastest: %s (%d ms, %d/%d available)"
 msgstr ""
 
 msgid "Fetch failed: %s"
@@ -171,9 +168,6 @@ msgid "Inbounds"
 msgstr ""
 
 msgid "Independent installation path for sing-box. Does not overwrite /usr/bin/sing-box."
-msgstr ""
-
-msgid "Install (%s)"
 msgstr ""
 
 msgid "Install Core"
@@ -293,6 +287,9 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+msgid "Reinstall"
+msgstr ""
+
 msgid "Release Channel"
 msgstr ""
 
@@ -404,13 +401,7 @@ msgstr ""
 msgid "System Architecture"
 msgstr ""
 
-msgid "Test CDN"
-msgstr ""
-
 msgid "Testing"
-msgstr ""
-
-msgid "Testing all CDNs..."
 msgstr ""
 
 msgid "Testing..."

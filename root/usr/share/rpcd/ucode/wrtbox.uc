@@ -6,6 +6,7 @@ let ubus = require('ubus').connect();
 
 const PROFILES_DIR = '/etc/wrtbox/profiles';
 const ACTIVE_CONF = '/etc/wrtbox/active.json';
+const CORE_PATH = '/usr/libexec/wrtbox/sing-box';
 const TASK_STATE = '/tmp/wrtbox_core_task.json';
 const TASK_LOCK = '/tmp/wrtbox_core_update.lock';
 const TASK_LOG = '/tmp/log/wrtbox-tasks.log';
@@ -30,8 +31,12 @@ function getMainOpt(cursor, key, def) {
 	return (v !== null && v !== '') ? v : def;
 }
 
-function getCorePath(cursor) {
-	return getMainOpt(cursor, 'core_path', '/usr/libexec/wrtbox/sing-box');
+function isServiceEnabled() {
+	let files = fs.lsdir('/etc/rc.d') || [];
+	for (let f in files)
+		if (match(f, /^S\d+wrtbox$/))
+			return true;
+	return false;
 }
 
 function hasConfigSource(cursor) {
@@ -61,11 +66,10 @@ return {
 		get_status: {
 			call: function() {
 				let cursor = uci.cursor();
-				let corePath = getCorePath(cursor);
-				let coreExists = fs.access(corePath, 'x');
+				let coreExists = fs.access(CORE_PATH, 'x');
 				let coreVersion = '';
 				if (coreExists) {
-					let vr = runCmd(shellQuote(corePath) + ' version 2>/dev/null');
+					let vr = runCmd(shellQuote(CORE_PATH) + ' version 2>/dev/null');
 					let m = match(vr.out, /sing-box version\s+([^\s\n]+)/);
 					if (m) coreVersion = m[1];
 				}
@@ -101,23 +105,23 @@ return {
 					if (fs.stat(pf)) activeSummary = inspectJsonFile(pf);
 				}
 
-				// Check free space on core parent dir
-				let dirCmd = 'df -k ' + shellQuote(replace(corePath, /\/[^\/]+$/, '') || '/') + ' 2>/dev/null | awk \'NR==2{print $4}\'';
+				// Check free space on the fixed core directory
+				let dirCmd = 'df -k /usr/libexec/wrtbox 2>/dev/null | awk \'NR==2{print $4}\'';
 				let dfRes = runCmd(dirCmd);
 				let freeKb = int(trim(dfRes.out || '0'));
 
 				return {
-					enabled: getMainOpt(cursor, 'enabled', '0') == '1',
+					autostart: isServiceEnabled(),
 					running: running,
 					pid: pid,
 					memory_kb: memoryKb,
-					core_path: corePath,
+					core_path: CORE_PATH,
 					core_exists: coreExists,
 					core_version: coreVersion,
-					core_tag: getMainOpt(cursor, 'core_version', ''),
+					core_tag: getMainOpt(cursor, 'core_tag', ''),
 					core_channel: getMainOpt(cursor, 'core_channel', 'stable'),
-					cdn_enabled: getMainOpt(cursor, 'cdn_enabled', '1') == '1',
-					cdn_url: getMainOpt(cursor, 'cdn_url', 'https://ghfast.top/'),
+					cdn_mode: getMainOpt(cursor, 'cdn_mode', 'auto'),
+					cdn_custom: getMainOpt(cursor, 'cdn_custom', ''),
 					arch: arch,
 					free_kb: freeKb,
 					active_profile: activeId,
@@ -135,32 +139,16 @@ return {
 				if (index(['start', 'stop', 'restart', 'reload'], act) < 0) {
 					return { ok: false, error: 'Invalid service action' };
 				}
-				let cursor = null;
-				let previousEnabled = null;
 				if (act == 'start' || act == 'restart') {
-					cursor = uci.cursor();
-					let corePath = getCorePath(cursor);
-					if (!fs.access(corePath, 'x') && index(corePath, '/tmp/') != 0) {
+					let cursor = uci.cursor();
+					if (!fs.access(CORE_PATH, 'x')) {
 						return { ok: false, error: 'core_missing' };
 					}
 					if (!hasConfigSource(cursor)) {
 						return { ok: false, error: 'config_missing' };
 					}
-					previousEnabled = getMainOpt(cursor, 'enabled', '0');
-					if (getMainOpt(cursor, 'enabled', '0') != '1') {
-						cursor.set('wrtbox', 'main', 'enabled', '1');
-						cursor.commit('wrtbox');
-					}
-				} else if (act == 'stop') {
-					let cursor = uci.cursor();
-					cursor.set('wrtbox', 'main', 'enabled', '0');
-					cursor.commit('wrtbox');
 				}
 				let rc = system(['/etc/init.d/wrtbox', act]);
-				if (rc != 0 && cursor && previousEnabled !== null) {
-					cursor.set('wrtbox', 'main', 'enabled', previousEnabled);
-					cursor.commit('wrtbox');
-				}
 				let error = rc == 0 ? null : ((act == 'start' || act == 'restart') ? 'service_start_failed' : 'service_action_failed');
 				return { ok: rc == 0, rc: rc, error: error };
 			}
@@ -235,35 +223,39 @@ return {
 			}
 		},
 
-		test_cdn: {
-			args: { url: '' },
+		set_autostart: {
+			args: { enabled: '' },
 			call: function(req) {
-				let u = trim(req.args.url || '');
-				if (u != '' && !match(u, /^https?:\/\/[^\s'"]+$/)) {
-					u = '';
-				}
-				let res = runCmd('/usr/libexec/wrtbox/core-manager.sh test_cdn ' + shellQuote(u) + ' 2>/dev/null');
-				try {
-					return json(res.out);
-				} catch (e) {
-					return { ok: false, error: 'CDN test failed' };
-				}
+				let on = (req.args.enabled == '1' || req.args.enabled == 'true') ? '1' : '0';
+				let cursor = uci.cursor();
+				cursor.set('wrtbox', 'main', 'autostart', on);
+				cursor.commit('wrtbox');
+				let rc = system(['/etc/init.d/wrtbox', on == '1' ? 'enable' : 'disable']);
+				return { ok: rc == 0, autostart: on == '1' };
 			}
 		},
 
-		save_cdn: {
-			args: { enabled: '', url: '' },
+		save_core_settings: {
+			args: { channel: '', cdn_mode: '', cdn_custom: '' },
 			call: function(req) {
-				let enabled = (req.args.enabled == '1' || req.args.enabled == 'true') ? '1' : '0';
-				let url = trim(req.args.url || '');
-				if (enabled == '1' && url != '' && !match(url, /^https?:\/\/[^\s'"]+$/)) {
-					return { ok: false, error: 'Invalid CDN URL format' };
+				let channel = req.args.channel || '';
+				let mode = req.args.cdn_mode || '';
+				let custom = trim(req.args.cdn_custom || '');
+				if (channel != '' && index(['stable', 'prerelease'], channel) < 0) {
+					return { ok: false, error: 'Invalid release channel' };
+				}
+				if (mode != '' && index(['auto', 'off'], mode) < 0) {
+					return { ok: false, error: 'Invalid download mode' };
+				}
+				if (custom != '' && !match(custom, /^https?:\/\/[^\s'"]+$/)) {
+					return { ok: false, error: 'Invalid CDN prefix' };
 				}
 				let cursor = uci.cursor();
-				cursor.set('wrtbox', 'main', 'cdn_enabled', enabled);
-				if (url != '') cursor.set('wrtbox', 'main', 'cdn_url', url);
+				if (channel != '') cursor.set('wrtbox', 'main', 'core_channel', channel);
+				if (mode != '') cursor.set('wrtbox', 'main', 'cdn_mode', mode);
+				cursor.set('wrtbox', 'main', 'cdn_custom', custom);
 				cursor.commit('wrtbox');
-				return { ok: true, enabled: enabled == '1', url: url };
+				return { ok: true, channel: channel, cdn_mode: mode, cdn_custom: custom };
 			}
 		},
 
@@ -421,17 +413,12 @@ return {
 				}
 				if (!parsed.ok) return parsed;
 
-				let cursor = uci.cursor();
-				let enabled = getMainOpt(cursor, 'enabled', '0') == '1';
 				let svc = ubus.call('service', 'list', { name: 'wrtbox' });
 				let running = !!(svc && svc.wrtbox && svc.wrtbox.instances && svc.wrtbox.instances.wrtbox && svc.wrtbox.instances.wrtbox.running);
 
 				if (running) {
 					system(['/etc/init.d/wrtbox', 'reload']);
 					parsed.reloaded = true;
-				} else if (enabled) {
-					system(['/etc/init.d/wrtbox', 'start']);
-					parsed.started = true;
 				}
 				return parsed;
 			}

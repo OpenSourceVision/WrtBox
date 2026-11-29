@@ -81,9 +81,6 @@ msgstr "提示：当前 external_controller 为 127.0.0.1，局域网访问请�
 msgid "Action \"%s\" failed: %s"
 msgstr "操作“%s”失败：%s"
 
-msgid "Core Settings"
-msgstr "内核设置"
-
 msgid "Subscription Settings"
 msgstr "订阅设置"
 
@@ -120,17 +117,8 @@ msgstr "正式版"
 msgid "Testing"
 msgstr "测试版"
 
-msgid "CDN Acceleration"
-msgstr "CDN 加速"
-
 msgid "Accelerate GitHub downloads for core binary installation and updates."
 msgstr "仅用于加速社区版内核下载与更新。"
-
-msgid "CDN URL"
-msgstr "CDN 地址"
-
-msgid "Core Management"
-msgstr "内核管理"
 
 msgid "Check"
 msgstr "检查更新"
@@ -149,12 +137,6 @@ msgstr "确认卸载"
 
 msgid "Core uninstalled."
 msgstr "内核已卸载。"
-
-msgid "Install (%s)"
-msgstr "安装 (%s)"
-
-msgid "Test CDN"
-msgstr "测试 CDN"
 
 msgid "Testing..."
 msgstr "测试中..."
@@ -363,15 +345,6 @@ msgstr "当前配置未写面板设置，默认启用内置面板（:9191）。"
 msgid "Please enter a valid http:// or https:// panel URL."
 msgstr "请输入有效的 http:// 或 https:// 面板地址。"
 
-msgid "Testing all CDNs..."
-msgstr "正在自动测试所有 CDN..."
-
-msgid "Fastest: %s (%d ms, %d/%d available)"
-msgstr "最快节点：%s (%d ms，共 %d/%d 个可用)"
-
-msgid "All CDN nodes failed or timed out"
-msgstr "所有 CDN 节点均连接失败或超时"
-
 msgid "Fetching \"%s\"..."
 msgstr "正在拉取“%s”..."
 
@@ -467,3 +440,21 @@ msgstr "已是最新"
 
 msgid "Core binary not installed yet"
 msgstr "尚未安装内核"
+
+msgid "Boot Start"
+msgstr "开机启动"
+
+msgid "Download Acceleration"
+msgstr "下载加速"
+
+msgid "Auto"
+msgstr "自动"
+
+msgid "Direct"
+msgstr "直连"
+
+msgid "Reinstall"
+msgstr "重新安装"
+
+msgid "Check for updates"
+msgstr "检查更新"

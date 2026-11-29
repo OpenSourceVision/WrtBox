@@ -64,7 +64,7 @@ apk add kmod-tun kmod-inet-diag kmod-nft-tproxy kmod-nft-socket kmod-nft-queue i
 
 | 用途 | 路径 |
 | :--- | :--- |
-| **默认内核位置** | `/usr/libexec/wrtbox/sing-box`（可在设置中自定义） |
+| **内核安装路径** | `/usr/libexec/wrtbox/sing-box`（固定路径，安装/升级自动写入） |
 | **配置文件目录** | `/etc/wrtbox/profiles/`（存放上传或订阅拉取的 JSON） |
 | **当前运行配置** | `/etc/wrtbox/active.json`（失败回滚备份为 `active.json.bak`） |
 | **插件设置文件** | `/etc/config/wrtbox` |
