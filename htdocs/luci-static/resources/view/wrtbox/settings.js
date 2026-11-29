@@ -336,13 +336,13 @@ return view.extend({
 		return m.render().then(function(formEl) {
 			return E('div', { 'class': 'cbi-map wrtbox-settings-page' }, [
 				E('div', { 'class': 'wrtbox-dash' }, [
-					E('div', { 'class': 'wrtbox-card wrtbox-core-card' }, [
-						E('div', { 'class': 'wrtbox-card-head' }, [E('h3', {}, _('Core Management'))]),
-						corePanel
-					]),
 					E('div', { 'class': 'wrtbox-card' }, [
 						E('div', { 'class': 'wrtbox-card-head' }, [E('h3', {}, _('Core Settings'))]),
 						formEl
+					]),
+					E('div', { 'class': 'wrtbox-card wrtbox-core-card' }, [
+						E('div', { 'class': 'wrtbox-card-head' }, [E('h3', {}, _('Core Management'))]),
+						corePanel
 					])
 				])
 			]);
