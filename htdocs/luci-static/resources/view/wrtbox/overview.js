@@ -18,7 +18,7 @@ var callServiceAction = rpc.declare({
 var callCheckCoreUpdate = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'check_core_update',
-	params: ['channel']
+	params: ['channel', 'force']
 });
 
 var callInstallCore = rpc.declare({
@@ -112,6 +112,7 @@ return view.extend({
 	coreChecking: false,
 	coreAutoChecked: false,
 	coreTimer: null,
+	statusPollFn: null,
 	coreTask: { status: 'idle', progress: 0, message: '' },
 	coreChannel: 'stable',
 	cdnMode: 'auto',
@@ -319,7 +320,7 @@ return view.extend({
 
 		var refreshBtn = E('button', {
 			'type': 'button', 'class': 'wrtbox-icon-btn', 'title': _('Check for updates'),
-			'click': function() { self.checkCoreUpdate(false); }
+			'click': function() { self.checkCoreUpdate(false, true); }
 		}, '↻');
 
 		els.installBtn = E('button', {
@@ -419,14 +420,14 @@ return view.extend({
 		return card;
 	},
 
-	checkCoreUpdate: function(silent) {
+	checkCoreUpdate: function(silent, force) {
 		var self = this;
 		if (this.coreChecking) return;
 		this.coreChecking = true;
 		if (!silent) this.setCoreNote(_('Checking...'));
 		this.refreshCoreCard();
 
-		callCheckCoreUpdate(this.coreChannel || 'stable').then(function(res) {
+		callCheckCoreUpdate(this.coreChannel || 'stable', force ? '1' : '0').then(function(res) {
 			self.coreChecking = false;
 			if (!res || !res.ok) {
 				self.coreLatest = null;
@@ -506,6 +507,11 @@ return view.extend({
 		var idleTicks = 0;
 
 		var tick = function() {
+			if (!self.overviewContainerEl || !document.body.contains(self.overviewContainerEl)) {
+				if (self.coreTimer) clearInterval(self.coreTimer);
+				self.coreTimer = null;
+				return;
+			}
 			callGetCoreTask().then(function(task) {
 				if (task && task.status === 'running') seenRunning = true;
 
@@ -598,9 +604,9 @@ return view.extend({
 				});
 			}
 		});
-		var autostart = E('label', { 'class': 'wrtbox-switch', 'for': 'wrtbox-autostart-toggle' }, [
+		var autostart = E('label', { 'class': 'wrtbox-checkbox', 'for': 'wrtbox-autostart-toggle' }, [
 			autostartToggle,
-			E('span', { 'class': 'wrtbox-switch-label' }, _('Boot Start'))
+			E('span', {}, _('Boot Start'))
 		]);
 
 		var makeHead = function(title, extra) {
@@ -757,9 +763,15 @@ return view.extend({
 
 		if (this.coreTaskRunning()) this.startCorePolling();
 
-		poll.add(function() {
+		this.statusPollFn = function() {
+			if (!self.overviewContainerEl || !document.body.contains(self.overviewContainerEl)) {
+				poll.remove(self.statusPollFn);
+				return;
+			}
+			if (document.hidden) return;
 			return self.refreshStatus();
-		}, 5);
+		};
+		poll.add(this.statusPollFn, 10);
 
 		if (!this.coreAutoChecked) {
 			this.coreAutoChecked = true;
@@ -769,6 +781,17 @@ return view.extend({
 		return E('div', { 'class': 'cbi-map wrtbox-overview-page' }, [
 			this.overviewContainerEl
 		]);
+	},
+
+	unload: function() {
+		if (this.coreTimer) {
+			clearInterval(this.coreTimer);
+			this.coreTimer = null;
+		}
+		if (this.statusPollFn) {
+			poll.remove(this.statusPollFn);
+			this.statusPollFn = null;
+		}
 	},
 
 	handleSaveApply: null,

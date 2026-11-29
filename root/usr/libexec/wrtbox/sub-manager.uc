@@ -165,11 +165,11 @@ function inspectConfigObj(cfg) {
 			let ec = trim(ca.external_controller);
 			ec = replace(ec, /^https?:\/\//, '');
 			ec = replace(ec, /\/.*$/, '');
-			let m = match(ec, /^(.*):(\d+)$/);
+			let m = match(ec, /^(.*):([0-9]+)$/);
 			if (m) {
 				clashHost = trim(m[1]);
 				clashPort = int(m[2]);
-			} else if (match(ec, /^\d+$/)) {
+			} else if (match(ec, /^[0-9]+$/)) {
 				clashPort = int(ec);
 			}
 		}

@@ -182,57 +182,28 @@
 	gap: 0.5rem 0.8rem;
 }
 
-.wrtbox-switch {
+.wrtbox-checkbox {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.45rem;
+	gap: 0.4rem;
 	color: var(--wrtbox-muted);
 	font-size: 0.8rem;
 	cursor: pointer;
 	user-select: none;
 }
 
-.wrtbox-switch input[type='checkbox'] {
-	appearance: none;
-	-webkit-appearance: none;
-	position: relative;
+.wrtbox-checkbox input[type='checkbox'] {
 	flex: 0 0 auto;
-	width: 2.1rem;
-	height: 1.15rem;
+	width: 0.95rem;
+	height: 0.95rem;
 	margin: 0;
-	border: 1px solid var(--wrtbox-line);
-	border-radius: 999px;
-	background: var(--wrtbox-surface-strong);
+	accent-color: var(--wrtbox-accent-solid);
 	cursor: pointer;
-	transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.wrtbox-switch input[type='checkbox']::after {
-	content: '';
-	position: absolute;
-	top: 50%;
-	left: 0.15rem;
-	width: 0.78rem;
-	height: 0.78rem;
-	border-radius: 50%;
-	background: var(--wrtbox-muted);
-	transform: translateY(-50%);
-	transition: left 0.15s ease, background-color 0.15s ease;
-}
-
-.wrtbox-switch input[type='checkbox']:checked {
-	border-color: var(--wrtbox-accent-solid);
-	background: var(--wrtbox-accent-soft);
-}
-
-.wrtbox-switch input[type='checkbox']:checked::after {
-	left: calc(100% - 0.93rem);
-	background: var(--wrtbox-accent);
-}
-
-.wrtbox-switch input[type='checkbox']:disabled {
-	opacity: 0.5;
+.wrtbox-checkbox input[type='checkbox']:disabled {
 	cursor: not-allowed;
+	opacity: 0.55;
 }
 
 .wrtbox-pill {

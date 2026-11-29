@@ -18,6 +18,8 @@ TASK_LOCK="/tmp/wrtbox_core_update.lock"
 TASK_LOG="/tmp/log/wrtbox-tasks.log"
 SOURCE_CACHE="/tmp/wrtbox_sources"
 SOURCE_TTL=3600
+RELEASE_CACHE_PREFIX="/tmp/wrtbox_release_"
+RELEASE_TTL=600
 
 log_task() {
 	mkdir -p /tmp/log
@@ -139,7 +141,8 @@ probe_sources() {
 		case "$cached" in
 			''|*[!0-9]*) cached=0 ;;
 		esac
-		if [ $((now - cached)) -lt "$SOURCE_TTL" ]; then
+		if [ $((now - cached)) -lt "$SOURCE_TTL" ] && \
+		   [ "$(wc -l < "$SOURCE_CACHE" 2>/dev/null || echo 0)" -gt 1 ]; then
 			sed -n '2,$p' "$SOURCE_CACHE"
 			return 0
 		fi
@@ -166,12 +169,22 @@ probe_sources() {
 	done
 	wait
 
-	{
-		printf '%s\n' "$now"
-		cat "${tmp}"/* 2>/dev/null | sort -n
-	} > "$SOURCE_CACHE"
+	if [ -n "$(ls -A "$tmp" 2>/dev/null)" ]; then
+		{
+			printf '%s\n' "$now"
+			cat "${tmp}"/* 2>/dev/null | sort -n
+		} > "$SOURCE_CACHE"
+		rm -rf "$tmp"
+		sed -n '2,$p' "$SOURCE_CACHE"
+		return 0
+	fi
+
+	# No source answered: never cache an empty result, otherwise the next
+	# call would be stuck on "direct only" for a whole TTL.
 	rm -rf "$tmp"
-	sed -n '2,$p' "$SOURCE_CACHE"
+	rm -f "$SOURCE_CACHE"
+	log_task "source probe: no mirror or direct GitHub endpoint reachable"
+	return 1
 }
 
 # Ordered download sources: optional custom prefix, mirrors by measured
@@ -233,9 +246,13 @@ fetch_via_atom() {
 
 	atom_url="$(prefix_url "$prefix" "$ATOM_URL")"
 	if ! curl -fsSL --connect-timeout 6 --max-time 12 -H "User-Agent: luci-app-wrtbox" "$atom_url" -o "$atom_tmp" 2>/dev/null; then
+		log_task "atom: cannot fetch ${atom_url}"
 		return 1
 	fi
-	grep -qE '<feed|<entry' "$atom_tmp" 2>/dev/null || return 1
+	if ! grep -q '<entry>' "$atom_tmp" 2>/dev/null; then
+		log_task "atom: unexpected payload from ${prefix}"
+		return 1
+	fi
 
 	resolved_tag="$(ucode -e '
 		let fs = require("fs");
@@ -243,37 +260,48 @@ fetch_via_atom() {
 		let channel = ARGV[1];
 		let target = ARGV[2];
 		let entries = [];
-		let reEntry = /<entry>([\s\S]*?)<\/entry>/g;
-		let m;
-		while ((m = reEntry.exec(xml)) !== null) {
-			let body = m[1];
-			let tm = match(body, /<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/);
-			if (!tm) tm = match(body, /releases\/tag\/([^"<\s]+)/);
-			if (!tm) continue;
-			let tag = tm[1];
-			let isPre = (match(tag, /-(alpha|beta|rc|dev|test)/i) != null)
-				|| (match(body, /&lt;code&gt;testing&lt;\/code&gt;|<code>testing<\/code>/i) != null);
-			push(entries, { tag: tag, pre: isPre });
+		let chunks = split(xml, "<entry>");
+
+		for (let i = 1; i < length(chunks); i++) {
+			let raw = chunks[i];
+			let e = index(raw, "</entry>");
+			let body = (e >= 0) ? substr(raw, 0, e) : raw;
+			let tag = "";
+
+			let p = index(body, "Repository/");
+			if (p >= 0) {
+				let rest = substr(body, p + 11);
+				let q = index(rest, "</id>");
+				let idpart = (q >= 0) ? substr(rest, 0, q) : rest;
+				let s = index(idpart, "/");
+				if (s >= 0 && s + 1 < length(idpart))
+					tag = substr(idpart, s + 1);
+			}
+
+			if (tag == "") continue;
+
+			let pre = (match(tag, /-(alpha|beta|rc|dev|test)/i) != null)
+				|| (index(body, "testing</code>") >= 0)
+				|| (index(body, "testing&lt;/code&gt;") >= 0);
+
+			push(entries, { tag: tag, pre: pre });
 		}
+
+		if (length(entries) == 0) exit(1);
+
 		if (target != "") {
-			for (let e in entries) {
-				if (e.tag == target) {
-					print(target);
-					exit(0);
-				}
-			}
+			for (let it in entries)
+				if (it.tag == target) { print(target); exit(0); }
+			exit(1);
 		}
-		for (let e in entries) {
-			if (channel == "stable" && !e.pre) {
-				print(e.tag);
-				exit(0);
-			}
-			if (channel == "prerelease") {
-				print(e.tag);
-				exit(0);
-			}
+
+		if (channel == "stable") {
+			for (let it in entries)
+				if (!it.pre) { print(it.tag); exit(0); }
+			exit(1);
 		}
-		if (length(entries) > 0) print(entries[0].tag);
+
+		print(entries[0].tag);
 	' "$atom_tmp" "$channel" "$target_tag")"
 
 	[ -n "$resolved_tag" ] || return 1
@@ -282,28 +310,34 @@ fetch_via_atom() {
 	exp_url="$(prefix_url "$prefix" "$exp_raw")"
 
 	if curl -fsSL --connect-timeout 6 --max-time 10 -H "User-Agent: luci-app-wrtbox" "$exp_url" -o "$assets_tmp" 2>/dev/null && \
-	   grep -q '\.tar\.gz' "$assets_tmp" 2>/dev/null; then
+	   grep -q '/releases/download/' "$assets_tmp" 2>/dev/null; then
 		ucode -e '
 			let fs = require("fs");
 			let html = fs.read(ARGV[0]) || "";
 			let tag = ARGV[1];
 			let arch = ARGV[2];
 			let channel = ARGV[3];
+			let repo = ARGV[4];
 
-			let links = [];
-			let re = /href="([^"]*\/releases\/download\/[^"]+\.tar\.gz)"/g;
-			let m;
-			while ((m = re.exec(html)) !== null) {
-				let href = m[1];
-				if (substr(href, 0, 1) == "/") href = "https://github.com" + href;
-				let parts = split(href, "/");
-				push(links, { name: parts[length(parts) - 1], url: href });
+			let chunks = split(html, "/releases/download/");
+			let names = [];
+
+			for (let i = 1; i < length(chunks); i++) {
+				let raw = chunks[i];
+				let q = index(raw, "\"");
+				let seg = (q >= 0) ? substr(raw, 0, q) : raw;
+				let s = index(seg, "/");
+				if (s < 0) continue;
+				let name = substr(seg, s + 1);
+				if (name == "" || index(names, name) >= 0) continue;
+				push(names, name);
 			}
 
 			function scoreAsset(name, arch) {
 				let low = lc(name);
-				if (!match(low, /linux/) || !match(low, /\.tar\.gz$/)) return -1;
-				if (match(low, /android|windows|darwin|macos|ios|sha256|\.sig$/)) return -1;
+				if (!match(low, /linux/)) return -1;
+				if (!match(low, /\.tar\.gz$/)) return -1;
+				if (match(low, /android|windows|darwin|macos|ios/)) return -1;
 
 				let s = 0;
 				if (arch == "amd64-v3") {
@@ -332,17 +366,17 @@ fetch_via_atom() {
 				return s;
 			}
 
-			let best = null;
+			let best = "";
 			let bestScore = -1;
-			for (let a in links) {
-				let sc = scoreAsset(a.name, arch);
+			for (let n in names) {
+				let sc = scoreAsset(n, arch);
 				if (sc > bestScore) {
 					bestScore = sc;
-					best = a;
+					best = n;
 				}
 			}
 
-			if (!best) exit(1);
+			if (best == "") exit(1);
 
 			printf("%J\n", {
 				ok: true,
@@ -352,11 +386,11 @@ fetch_via_atom() {
 				prerelease: match(tag, /-(alpha|beta|rc|dev|test)/i) != null,
 				published_at: "",
 				arch: arch,
-				asset_name: best.name,
+				asset_name: best,
 				size: 0,
-				download_url: best.url
+				download_url: "https://github.com/" + repo + "/releases/download/" + tag + "/" + best
 			});
-		' "$assets_tmp" "$resolved_tag" "$arch" "$channel" && return 0
+		' "$assets_tmp" "$resolved_tag" "$arch" "$channel" "$REPO" && return 0
 	fi
 
 	# Deterministic asset names when the mirror blocks expanded_assets.
@@ -419,8 +453,24 @@ fetch_release_info() {
 	atom_tmp="/tmp/wrtbox_atom_$$.xml"
 	assets_tmp="/tmp/wrtbox_assets_$$.html"
 
+	if ! command -v curl >/dev/null 2>&1; then
+		ucode -e 'printf("%J\n", { ok: false, error: "curl is not installed on this device" });'
+		return 1
+	fi
+
 	rc=1
+	# The atom feed is reachable through the mirrors while api.github.com is
+	# commonly blocked, so the feed is tried first.
 	for prefix in $(top_sources); do
+		if fetch_via_atom "$channel" "$target_tag" "$arch" "$prefix" "$atom_tmp" "$assets_tmp"; then
+			rc=0
+			log_task "release metadata resolved via ${prefix} (tag ${channel})"
+			break
+		fi
+	done
+
+	for prefix in $(top_sources); do
+		[ "$rc" -eq 0 ] && break
 		url="$(prefix_url "$prefix" "$API_URL")"
 		curl -fsSL --connect-timeout 6 --max-time 15 \
 			-H "Accept: application/vnd.github+json" -H "User-Agent: luci-app-wrtbox" \
@@ -530,18 +580,10 @@ fetch_release_info() {
 		[ "$rc" -eq 0 ] && break
 	done
 
-	if [ "$rc" -ne 0 ]; then
-		for prefix in $(top_sources); do
-			if fetch_via_atom "$channel" "$target_tag" "$arch" "$prefix" "$atom_tmp" "$assets_tmp"; then
-				rc=0
-				break
-			fi
-		done
-	fi
-
 	rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
 
 	if [ "$rc" -ne 0 ]; then
+		log_task "release metadata: every source failed (channel ${channel})"
 		ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata. Check network connectivity." });'
 		return 1
 	fi
@@ -760,6 +802,51 @@ uninstall_core() {
 	return 0
 }
 
+# Resolve the release for the check button. The result is cached per channel so
+# opening the overview page does not trigger a synchronous network round trip,
+# which would block the whole rpcd event loop for every other RPC.
+cmd_check() {
+	local channel="$1"
+	local tag="$2"
+	local force="$3"
+	local cache ts now out
+
+	[ -n "$channel" ] || channel="$(get_uci core_channel stable)"
+	cache="${RELEASE_CACHE_PREFIX}${channel}.json"
+
+	if [ -z "$tag" ] && [ "$force" != "1" ] && [ -s "$cache" ]; then
+		ts="$(sed -n '1p' "$cache" 2>/dev/null)"
+		case "$ts" in
+			''|*[!0-9]*) ts=0 ;;
+		esac
+		now="$(date +%s)"
+		if [ $((now - ts)) -lt "$RELEASE_TTL" ]; then
+			sed -n '2,$p' "$cache"
+			return 0
+		fi
+	fi
+
+	out="$(fetch_release_info "$channel" "$tag")"
+	printf '%s\n' "$out"
+
+	# Do not cache explicit tags and failures.
+	if [ -z "$tag" ]; then
+		case "$out" in
+			*'"ok":true'*)
+				{
+					date +%s
+					printf '%s\n' "$out"
+				} > "$cache"
+				;;
+			*)
+				rm -f "$cache"
+				;;
+		esac
+	fi
+
+	return 0
+}
+
 # Diagnostic helper: refresh the source probe cache and print the results.
 test_cdn() {
 	rm -f "$SOURCE_CACHE"
@@ -787,7 +874,7 @@ case "$1" in
 		get_current_version
 		;;
 	check)
-		fetch_release_info "${2:-$(get_uci core_channel stable)}" "$3"
+		cmd_check "${2:-}" "${3:-}" "${4:-}"
 		;;
 	install)
 		install_core "$2" "$3"
@@ -799,7 +886,7 @@ case "$1" in
 		test_cdn
 		;;
 	*)
-		echo "Usage: $0 {arch|version|check [channel] [tag]|install [channel] [tag]|uninstall|test_cdn}" >&2
+		echo "Usage: $0 {arch|version|check [channel] [tag] [force]|install [channel] [tag]|uninstall|test_cdn}" >&2
 		exit 1
 		;;
 esac
