@@ -416,8 +416,6 @@ return view.extend({
 						els.latestSub
 					])
 				]),
-				els.progressBox,
-				els.note,
 				E('div', { 'class': 'wrtbox-core-options' }, [
 					E('label', { 'class': 'wrtbox-option', 'for': 'wrtbox-channel-toggle' }, [
 						E('span', { 'class': 'wrtbox-option-text' }, [
@@ -434,6 +432,8 @@ return view.extend({
 						els.cdnToggle
 					])
 				]),
+				els.progressBox,
+				els.note,
 				E('div', { 'class': 'wrtbox-core-footer' }, [
 					E('span', { 'class': 'wrtbox-core-path' }, [
 						E('span', {}, _('Core Binary Path')),
