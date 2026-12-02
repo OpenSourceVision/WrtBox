@@ -38,11 +38,15 @@ apk update && apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core \
 
 ## 卸载
 
-```sh
-# CDN
-wget -qO- https://cdn.jsdelivr.net/gh/OpenSourceVision/WrtBox@main/uninstall.sh | sh
+**CDN**
 
-# 直连
+```sh
+wget -qO- https://cdn.jsdelivr.net/gh/OpenSourceVision/WrtBox@main/uninstall.sh | sh
+```
+
+**直连**
+
+```sh
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
 ```
 
