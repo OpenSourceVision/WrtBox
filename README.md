@@ -10,6 +10,10 @@ sing-box 图形面板 · OpenWrt 25+ · 全架构通用
 
 </div>
 
+## 界面
+
+![概览页](docs/images/overview.png)
+
 ## 安装
 
 下载 [Releases](https://github.com/OpenSourceVision/WrtBox/releases) 中的 `luci-app-wrtbox-*.apk`，上传至 `/tmp` 后安装：
