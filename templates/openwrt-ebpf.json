@@ -80,12 +80,6 @@
         "server": "8.8.8.8",
         "path": "/dns-query",
         "detour": "默认"
-      },
-      {
-        "type": "fakeip",
-        "tag": "FakeIP",
-        "inet4_range": "198.18.0.0/15",
-        "inet6_range": "2001:2::/48"
       }
     ],
     "rules": [
@@ -102,10 +96,6 @@
         ],
         "action": "route",
         "server": "本地DNS"
-      },
-      {
-        "action": "route",
-        "server": "FakeIP"
       }
     ],
     "final": "远程DNS",
@@ -133,7 +123,6 @@
       "type": "ebpf",
       "tag": "eBPF 入站",
       "udp_timeout": "5m",
-      "fakeip_icmp": "reply",
       "local": {
         "enabled": true,
         "data_plane": "cgroup",
@@ -259,7 +248,6 @@
       "enabled": true,
       "path": "/etc/sing-box/cache.db",
       "cache_id": "default",
-      "store_fakeip": true,
       "store_dns": true
     }
   }

@@ -73,7 +73,7 @@
 
 ## 边界
 
-- **本机 ICMP**：本机侧走 `cgroup` 时只有 socket 钩子，没有包钩子，路由器自身 ping fakeip 地址不会得到回应；`socket_assign` 与转发侧走各自包路径，不受此限。
+- **本机 ICMP**：本机侧走 `cgroup` 时只有 socket 钩子，没有包钩子，路由器自身 ping fakeip 地址不会得到回应；`socket_assign` 与转发侧走各自包路径，不受此限。`ebpf` 模板不使用 fakeip，这条只在自行开启 fakeip 后才会遇到。
 - **分片**：IPv4 分片与非原子 IPv6 分片拿不到完整五元组，不参与重定向。`udp_fragment` 只作用于代理侧回包。
 - **不代管转发面**：`shared` 只把命中的包交给监听并还原回程，不提供 NAT、IP 转发、DHCP、RA，这些仍由系统配置承担。
 - **单实例**：一个配置只允许一个 `ebpf` 入站启用 `local`。
@@ -110,7 +110,15 @@
 
 `socket_assign` 需 netns/veth 与创建命名空间的权限；旧名 `tc` 已迁移至此名，不是别名。切换模式后，`route.rules` 中引用入站 tag 的规则需同步改名。
 
-完整模板：[openwrt-tun.json](../templates/openwrt-tun.json) · [openwrt-ebpf.json](../templates/openwrt-ebpf.json)。两份仅在入站段与引用它的那条规则上不同，订阅地址为占位符。
+## DNS 与 fakeip
+
+`tun` 模板保留 fakeip：默认路由进 `tun0`，本机和局域网发往 `198.18.0.0/15` 的连接都会进代理，由代理按域名还原真实地址。
+
+`ebpf` 模板走真实 IP（`dns.final` 指向远程 DoH），不含 fakeip。原因是 fakeip 依赖"发往假地址的连接一定被接管"这一前提，而 `ebpf` 的拦截挂在 cgroup / TC 钩子上，这个前提比 `tun` 弱：服务停掉、进程不在钩子覆盖范围内、或 `dnsmasq` 与 `cache_file` 里还留着过期的假地址时，连接会停在 `SYN_SENT` 上干等——典型症状是路由器自身 `apk update`、`wget` 没有任何输出，`ps` 里能看到 `wget` 一直连着 `198.18.x`。
+
+去掉 fakeip 后，域名规则靠 `route.rules` 里的 `sniff` 从连接中还原域名，判定结果不变；代价是境外域名多一次经代理的真实解析，有 `optimistic` 与缓存兜底。
+
+完整模板：[openwrt-tun.json](../templates/openwrt-tun.json) · [openwrt-ebpf.json](../templates/openwrt-ebpf.json)。两份在入站段、引用它的那条规则与 DNS 上不同，订阅地址为占位符。
 
 ## 自检与选型
 
