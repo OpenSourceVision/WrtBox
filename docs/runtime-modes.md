@@ -84,14 +84,14 @@
 `tun`
 
 ```json
-{ "type": "tun", "tag": "tun-in", "interface_name": "tun0",
+{ "type": "tun", "tag": "TUN 入站", "interface_name": "tun0",
   "auto_route": true, "auto_redirect": true }
 ```
 
 `ebpf`
 
 ```json
-{ "type": "ebpf", "tag": "ebpf-in",
+{ "type": "ebpf", "tag": "eBPF 入站",
   "local":  { "enabled": true, "data_plane": "cgroup" },
   "shared": { "enabled": true, "data_plane": "packet_rewrite",
               "interface": ["br-lan"], "default_interface": true } }

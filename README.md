@@ -68,13 +68,10 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 | [openwrt-tun.json](templates/openwrt-tun.json) | `tun` | 兼容优先，需 `/dev/net/tun`、nftables |
 | [openwrt-ebpf.json](templates/openwrt-ebpf.json) | `ebpf` | 无设备无路由改动，需内核 BPF/TC 与 cgroup v2 |
 
-分组三个：`Default` 在 `Auto` / `Manual` 之间选，`Manual` 手选节点，`Auto` 按延迟自动选，两者共用同一份订阅。两份模板除入站段与引用它的那条规则外完全一致。
-
-分流只有一条分界线：`geosite-cn` / `geoip-cn` 走 `Direct`，其余走 `Default`；私有地址与 ICMP 直连。DNS 国内查 `223.5.5.5`，国外返回 fakeip，非 A/AAAA 查询回落到 DoH。
 
 ## 文档
 
-[运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 分流路径、差异与选型。
+[运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 区别和特点。
 
 ## 目录
 

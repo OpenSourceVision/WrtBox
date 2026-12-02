@@ -3,7 +3,7 @@
   "providers": [
     {
       "type": "remote",
-      "tag": "go",
+      "tag": "",
       "health_check": {
         "enabled": true,
         "url": "https://www.gstatic.com/generate_204",
@@ -20,16 +20,16 @@
   "outbounds": [
     {
       "type": "selector",
-      "tag": "Default",
+      "tag": "默认",
       "outbounds": [
-        "Auto",
-        "Manual"
+        "自动",
+        "手动"
       ],
       "interrupt_exist_connections": false
     },
     {
       "type": "selector",
-      "tag": "Manual",
+      "tag": "手动",
       "providers": [
         "go"
       ],
@@ -37,7 +37,7 @@
     },
     {
       "type": "urltest",
-      "tag": "Auto",
+      "tag": "自动",
       "providers": [
         "go"
       ],
@@ -49,16 +49,16 @@
     },
     {
       "type": "direct",
-      "tag": "Direct",
+      "tag": "直连",
       "domain_resolver": {
-        "server": "dns-local"
+        "server": "本地DNS"
       }
     }
   ],
   "http_clients": [
     {
       "tag": "下载",
-      "detour": "Direct"
+      "detour": "直连"
     }
   ],
   "log": {
@@ -70,20 +70,20 @@
     "servers": [
       {
         "type": "udp",
-        "tag": "dns-local",
+        "tag": "本地DNS",
         "server": "223.5.5.5",
-        "detour": "Direct"
+        "detour": "直连"
       },
       {
         "type": "https",
-        "tag": "dns-remote",
+        "tag": "远程DNS",
         "server": "8.8.8.8",
         "path": "/dns-query",
-        "detour": "Default"
+        "detour": "默认"
       },
       {
         "type": "fakeip",
-        "tag": "dns-fakeip",
+        "tag": "FakeIP",
         "inet4_range": "198.18.0.0/15",
         "inet6_range": "2001:2::/48"
       }
@@ -91,24 +91,24 @@
     "rules": [
       {
         "rule_set": [
-          "geosite-private"
+          "私网域名"
         ],
         "action": "route",
-        "server": "dns-local"
+        "server": "本地DNS"
       },
       {
         "rule_set": [
-          "geosite-cn"
+          "国内域名"
         ],
         "action": "route",
-        "server": "dns-local"
+        "server": "本地DNS"
       },
       {
         "action": "route",
-        "server": "dns-fakeip"
+        "server": "FakeIP"
       }
     ],
-    "final": "dns-remote",
+    "final": "远程DNS",
     "strategy": "prefer_ipv4",
     "cache_capacity": 8192,
     "optimistic": {
@@ -118,20 +118,20 @@
   "inbounds": [
     {
       "type": "direct",
-      "tag": "dns-in",
+      "tag": "DNS 入站",
       "listen": "127.0.0.1",
       "listen_port": 1053,
       "network": "udp"
     },
     {
       "type": "mixed",
-      "tag": "mixed-in",
+      "tag": "混合入站",
       "listen": "0.0.0.0",
       "listen_port": 7890
     },
     {
       "type": "tun",
-      "tag": "tun-in",
+      "tag": "TUN 入站",
       "address": [
         "172.19.0.1/30",
         "fdfe:dcba:9876::1/126"
@@ -147,13 +147,13 @@
     "rules": [
       {
         "inbound": [
-          "tun-in"
+          "TUN 入站"
         ],
         "action": "sniff"
       },
       {
         "inbound": [
-          "dns-in"
+          "DNS 入站"
         ],
         "action": "hijack-dns"
       },
@@ -173,32 +173,32 @@
       {
         "ip_is_private": true,
         "action": "route",
-        "outbound": "Direct"
+        "outbound": "直连"
       },
       {
         "network": "icmp",
         "action": "route",
-        "outbound": "Direct"
+        "outbound": "直连"
       },
       {
         "rule_set": [
-          "geosite-cn"
+          "国内域名"
         ],
         "action": "route",
-        "outbound": "Direct"
+        "outbound": "直连"
       },
       {
         "rule_set": [
-          "geoip-cn"
+          "国内 IP"
         ],
         "action": "route",
-        "outbound": "Direct"
+        "outbound": "直连"
       }
     ],
     "rule_set": [
       {
         "type": "remote",
-        "tag": "geosite-private",
+        "tag": "私网域名",
         "format": "binary",
         "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-private.srs",
         "http_client": "下载",
@@ -206,7 +206,7 @@
       },
       {
         "type": "remote",
-        "tag": "geosite-cn",
+        "tag": "国内域名",
         "format": "binary",
         "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
         "http_client": "下载",
@@ -214,24 +214,24 @@
       },
       {
         "type": "remote",
-        "tag": "geoip-cn",
+        "tag": "国内 IP",
         "format": "binary",
         "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
         "http_client": "下载",
         "update_interval": "1d"
       }
     ],
-    "final": "Default",
+    "final": "默认",
     "default_http_client": "下载",
     "auto_detect_interface": true,
     "default_domain_resolver": {
-      "server": "dns-local"
+      "server": "本地DNS"
     }
   },
   "services": [
     {
       "type": "api",
-      "tag": "api-service",
+      "tag": "API 服务",
       "listen": "0.0.0.0",
       "listen_port": 9191,
       "dashboard": {
