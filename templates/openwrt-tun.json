@@ -1,5 +1,66 @@
 {
   "$schema": "https://cdn.jsdmirror.com/gh/reF1nd/sing-box@reF1nd-testing/docs/schema.json",
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "go",
+      "health_check": {
+        "enabled": true,
+        "url": "https://www.gstatic.com/generate_204",
+        "interval": "2m",
+        "timeout": "3s"
+      },
+      "url": "https://example.com/your-subscription.json",
+      "path": "/etc/sing-box/providers/go.json",
+      "exclude": "官网|剩余|流量|套餐|免费|订阅|全球直连|到期时间|\\d+(?:\\.\\d+)?\\s*GB|Expire Date|Traffic|ExpireDate",
+      "http_client": "下载",
+      "update_interval": "1h"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "Default",
+      "outbounds": [
+        "Auto",
+        "Manual"
+      ],
+      "interrupt_exist_connections": false
+    },
+    {
+      "type": "selector",
+      "tag": "Manual",
+      "providers": [
+        "go"
+      ],
+      "interrupt_exist_connections": false
+    },
+    {
+      "type": "urltest",
+      "tag": "Auto",
+      "providers": [
+        "go"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true
+    },
+    {
+      "type": "direct",
+      "tag": "Direct",
+      "domain_resolver": {
+        "server": "dns-local"
+      }
+    }
+  ],
+  "http_clients": [
+    {
+      "tag": "下载",
+      "detour": "Direct"
+    }
+  ],
   "log": {
     "disabled": false,
     "level": "info",
@@ -201,12 +262,6 @@
       "enabled": true
     }
   },
-  "http_clients": [
-    {
-      "tag": "下载",
-      "detour": "Direct"
-    }
-  ],
   "inbounds": [
     {
       "type": "direct",
@@ -233,61 +288,6 @@
       "auto_redirect": true,
       "strict_route": true,
       "multi_queue": true
-    }
-  ],
-  "providers": [
-    {
-      "type": "remote",
-      "tag": "go",
-      "health_check": {
-        "enabled": true,
-        "url": "https://www.gstatic.com/generate_204",
-        "interval": "2m",
-        "timeout": "3s"
-      },
-      "url": "https://example.com/your-subscription.json",
-      "path": "/etc/sing-box/providers/go.json",
-      "exclude": "官网|剩余|流量|套餐|免费|订阅|全球直连|到期时间|\\d+(?:\\.\\d+)?\\s*GB|Expire Date|Traffic|ExpireDate",
-      "http_client": "下载",
-      "update_interval": "1h"
-    }
-  ],
-  "outbounds": [
-    {
-      "type": "selector",
-      "tag": "Default",
-      "outbounds": [
-        "Auto",
-        "Manual"
-      ],
-      "interrupt_exist_connections": false
-    },
-    {
-      "type": "selector",
-      "tag": "Manual",
-      "providers": [
-        "go"
-      ],
-      "interrupt_exist_connections": false
-    },
-    {
-      "type": "urltest",
-      "tag": "Auto",
-      "providers": [
-        "go"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true
-    },
-    {
-      "type": "direct",
-      "tag": "Direct",
-      "domain_resolver": {
-        "server": "dns-local"
-      }
     }
   ],
   "route": {
