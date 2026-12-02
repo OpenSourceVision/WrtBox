@@ -59,6 +59,17 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 | `-k` | 保留配置与订阅 |
 | `-b` | 执行前备份到 `/root` |
 
+## 模板
+
+两份配置可直接套用，除订阅地址外与线上一致。导入后把 `providers[0].url` 换成自己的订阅即可。
+
+| 文件 | 入站 | 说明 |
+| :--- | :--- | :--- |
+| [openwrt-tun.json](templates/openwrt-tun.json) | `tun` | 兼容优先，需 `/dev/net/tun`、nftables |
+| [openwrt-ebpf.json](templates/openwrt-ebpf.json) | `ebpf` | 无设备无路由改动，需内核 BPF/TC 与 cgroup v2 |
+
+分组结构相同：`Default` 选 `Manual` / `Auto` / `FR` / `SG` / `US`，区域组再按名称筛出 `-Pool`，无可用节点时回落到 `Auto`。
+
 ## 文档
 
 [运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 分流路径、差异与选型。

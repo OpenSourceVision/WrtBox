@@ -110,6 +110,8 @@
 
 `socket_assign` 需 netns/veth 与创建命名空间的权限；旧名 `tc` 已迁移至此名，不是别名。切换模式后，`route.rules` 中引用入站 tag 的规则需同步改名。
 
+完整模板：[openwrt-tun.json](../templates/openwrt-tun.json) · [openwrt-ebpf.json](../templates/openwrt-ebpf.json)。两份仅在入站段与引用它的那条规则上不同，订阅地址为占位符。
+
 ## 自检与选型
 
 ```sh

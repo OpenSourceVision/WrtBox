@@ -1,0 +1,835 @@
+{
+  "$schema": "https://cdn.jsdmirror.com/gh/reF1nd/sing-box@reF1nd-testing/docs/schema.json",
+  "log": {
+    "disabled": false,
+    "level": "info",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "udp",
+        "tag": "dns-local",
+        "server": "223.5.5.5",
+        "detour": "Direct"
+      },
+      {
+        "type": "https",
+        "tag": "dns-remote",
+        "server": "8.8.8.8",
+        "path": "/dns-query",
+        "detour": "Default"
+      },
+      {
+        "type": "fakeip",
+        "tag": "dns-fakeip",
+        "inet4_range": "198.18.0.0/15",
+        "inet6_range": "2001:2::/48"
+      }
+    ],
+    "rules": [
+      {
+        "rule_set": [
+          "geosite-ads"
+        ],
+        "action": "predefined",
+        "rcode": "NXDOMAIN"
+      },
+      {
+        "domain_suffix": [
+          "in-addr.arpa",
+          "ip6.arpa"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "domain_suffix": [
+          "googleapis.cn",
+          "gstatic.cn"
+        ],
+        "query_type": [
+          "A",
+          "AAAA"
+        ],
+        "action": "route",
+        "server": "dns-fakeip"
+      },
+      {
+        "rule_set": [
+          "geosite-private"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "domain_suffix": [
+          "msftconnecttest.com",
+          "msftncsi.com",
+          "connectivitycheck.gstatic.com",
+          "connectivitycheck.platform.hicloud.com",
+          "connect.rom.miui.com",
+          "captive.apple.com"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "rule_set": [
+          "geosite-apple@cn",
+          "geosite-microsoft@cn",
+          "geosite-google@cn"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "domain_suffix": [
+          "10jqka.com.cn",
+          "10jqka.com",
+          "123ths.com",
+          "thsi.cn",
+          "ths123.com",
+          "iwencai.com",
+          "hexun.com",
+          "tdx.com.cn",
+          "tdx.cn",
+          "tdxw.com",
+          "wind.com.cn",
+          "windinfo.com.cn",
+          "wind.com",
+          "windin.com",
+          "wind.net.cn",
+          "eastmoney.com",
+          "eastmoney.cn",
+          "xueqiu.com",
+          "xueqiu.cn",
+          "dzh.com.cn",
+          "jrj.com.cn",
+          "stockstar.com",
+          "cnstock.com"
+        ],
+        "query_type": [
+          "AAAA"
+        ],
+        "action": "predefined",
+        "rcode": "NOERROR"
+      },
+      {
+        "domain_suffix": [
+          "10jqka.com.cn",
+          "10jqka.com",
+          "123ths.com",
+          "thsi.cn",
+          "ths123.com",
+          "iwencai.com",
+          "hexun.com",
+          "tdx.com.cn",
+          "tdx.cn",
+          "tdxw.com",
+          "wind.com.cn",
+          "windinfo.com.cn",
+          "wind.com",
+          "windin.com",
+          "wind.net.cn",
+          "eastmoney.com",
+          "eastmoney.cn",
+          "xueqiu.com",
+          "xueqiu.cn",
+          "dzh.com.cn",
+          "jrj.com.cn",
+          "stockstar.com",
+          "cnstock.com"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "rule_set": [
+          "cn-ai",
+          "cn-finance",
+          "cn-finance-securities",
+          "cn-finance-more",
+          "cn-stock-eastmoney",
+          "cn-chat",
+          "cn-chat-social",
+          "cn-chat-work",
+          "cn-video",
+          "cn-video-media",
+          "cn-video-bilibili",
+          "cn-video-douyin",
+          "cn-shopping",
+          "cn-daily",
+          "cn-daily-netdisk",
+          "cn-daily-food",
+          "cn-daily-education",
+          "cn-daily-hospital",
+          "cn-daily-auto",
+          "cn-daily-games"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "rule_set": [
+          "geosite-cn"
+        ],
+        "action": "route",
+        "server": "dns-local"
+      },
+      {
+        "query_type": [
+          "HTTPS",
+          "SVCB"
+        ],
+        "action": "predefined",
+        "rcode": "NOERROR"
+      },
+      {
+        "query_type": [
+          "A",
+          "AAAA"
+        ],
+        "action": "route",
+        "server": "dns-fakeip"
+      }
+    ],
+    "final": "dns-remote",
+    "strategy": "prefer_ipv4",
+    "cache_capacity": 8192,
+    "optimistic": {
+      "enabled": true
+    }
+  },
+  "http_clients": [
+    {
+      "tag": "下载",
+      "detour": "Direct"
+    }
+  ],
+  "inbounds": [
+    {
+      "type": "direct",
+      "tag": "dns-in",
+      "listen": "127.0.0.1",
+      "listen_port": 1053,
+      "network": "udp"
+    },
+    {
+      "type": "mixed",
+      "tag": "mixed-in",
+      "listen": "0.0.0.0",
+      "listen_port": 7890
+    },
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "mtu": 1500,
+      "auto_route": true,
+      "auto_redirect": true,
+      "strict_route": true,
+      "multi_queue": true
+    }
+  ],
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "go",
+      "health_check": {
+        "enabled": true,
+        "url": "https://www.gstatic.com/generate_204",
+        "interval": "2m",
+        "timeout": "3s"
+      },
+      "url": "https://example.com/your-subscription.json",
+      "path": "/etc/sing-box/providers/go.json",
+      "exclude": "官网|剩余|流量|套餐|免费|订阅|全球直连|到期时间|\\d+(?:\\.\\d+)?\\s*GB|Expire Date|Traffic|ExpireDate",
+      "http_client": "下载",
+      "update_interval": "1h"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "Default",
+      "outbounds": [
+        "Auto",
+        "Manual",
+        "FR",
+        "SG",
+        "US"
+      ],
+      "interrupt_exist_connections": false
+    },
+    {
+      "type": "selector",
+      "tag": "Manual",
+      "providers": [
+        "go"
+      ],
+      "interrupt_exist_connections": false
+    },
+    {
+      "type": "urltest",
+      "tag": "Auto",
+      "providers": [
+        "go"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true
+    },
+    {
+      "type": "urltest",
+      "tag": "FR-Pool",
+      "providers": [
+        "go"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "include": "(?i)(?:^|[^A-Za-z])FR(?:[^A-Za-z]|$)|法国|法兰西|France|🇫🇷"
+    },
+    {
+      "type": "urltest",
+      "tag": "SG-Pool",
+      "providers": [
+        "go"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "include": "(?i)(?:^|[^A-Za-z])(?:SG|SGP)(?:[^A-Za-z]|$)|新加坡|狮城|Singapore|🇸🇬"
+    },
+    {
+      "type": "urltest",
+      "tag": "US-Pool",
+      "providers": [
+        "go"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "include": "(?i)(?:^|[^A-Za-z])(?:US|USA)(?:[^A-Za-z]|$)|美国|United[ -]?States?|America|🇺🇸"
+    },
+    {
+      "type": "urltest",
+      "tag": "FR",
+      "outbounds": [
+        "FR-Pool",
+        "Auto"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "fallback": {
+        "enabled": true
+      }
+    },
+    {
+      "type": "urltest",
+      "tag": "SG",
+      "outbounds": [
+        "SG-Pool",
+        "Auto"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "fallback": {
+        "enabled": true
+      }
+    },
+    {
+      "type": "urltest",
+      "tag": "US",
+      "outbounds": [
+        "US-Pool",
+        "Auto"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "1m",
+      "tolerance": 0,
+      "idle_timeout": "5m",
+      "interrupt_exist_connections": true,
+      "fallback": {
+        "enabled": true
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "Direct",
+      "domain_resolver": {
+        "server": "dns-local"
+      }
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "inbound": [
+          "tun-in"
+        ],
+        "action": "sniff"
+      },
+      {
+        "inbound": [
+          "dns-in"
+        ],
+        "action": "hijack-dns"
+      },
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          {
+            "port": 53
+          },
+          {
+            "protocol": "dns"
+          }
+        ],
+        "action": "hijack-dns"
+      },
+      {
+        "rule_set": [
+          "geosite-ads"
+        ],
+        "action": "reject"
+      },
+      {
+        "network": "udp",
+        "protocol": "stun",
+        "action": "reject",
+        "method": "drop"
+      },
+      {
+        "network": "icmp",
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "ip_is_private": true,
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "ip_cidr": [
+          "224.0.0.0/4",
+          "255.255.255.255/32",
+          "ff00::/8"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "domain_suffix": [
+          "googleapis.cn",
+          "gstatic.cn"
+        ],
+        "action": "route",
+        "outbound": "Default"
+      },
+      {
+        "domain_suffix": [
+          "msftconnecttest.com",
+          "msftncsi.com",
+          "connectivitycheck.gstatic.com",
+          "connectivitycheck.platform.hicloud.com",
+          "connect.rom.miui.com",
+          "captive.apple.com"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "geosite-apple@cn",
+          "geosite-microsoft@cn",
+          "geosite-google@cn"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "domain_suffix": [
+          "10jqka.com.cn",
+          "10jqka.com",
+          "123ths.com",
+          "thsi.cn",
+          "ths123.com",
+          "iwencai.com",
+          "hexun.com",
+          "tdx.com.cn",
+          "tdx.cn",
+          "tdxw.com",
+          "wind.com.cn",
+          "windinfo.com.cn",
+          "wind.com",
+          "windin.com",
+          "wind.net.cn",
+          "eastmoney.com",
+          "eastmoney.cn",
+          "xueqiu.com",
+          "xueqiu.cn",
+          "dzh.com.cn",
+          "jrj.com.cn",
+          "stockstar.com",
+          "cnstock.com"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-ai"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-finance",
+          "cn-finance-securities",
+          "cn-finance-more"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-chat",
+          "cn-chat-social",
+          "cn-chat-work"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-video",
+          "cn-video-media",
+          "cn-video-bilibili",
+          "cn-video-douyin"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-shopping"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "cn-daily",
+          "cn-daily-netdisk",
+          "cn-daily-food",
+          "cn-daily-education",
+          "cn-daily-hospital",
+          "cn-daily-auto",
+          "cn-daily-games"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "geosite-private",
+          "geosite-cn"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "rule_set": [
+          "geoip-cn"
+        ],
+        "action": "route",
+        "outbound": "Direct"
+      },
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          {
+            "port": 853
+          },
+          {
+            "protocol": [
+              "quic"
+            ]
+          }
+        ],
+        "action": "reject",
+        "no_drop": true
+      }
+    ],
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geosite-private",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-private.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-cn",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip-cn",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-ads",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-apple@cn",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-apple@cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-microsoft@cn",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-microsoft@cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-google@cn",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-google@cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-ai",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-ai-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-finance",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-bank-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-finance-securities",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-securities-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-finance-more",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-finance@cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-chat",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-communication.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-chat-social",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-social-media-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-chat-work",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-collaborate-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-video",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-entertainment-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-video-media",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-media-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-video-bilibili",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-bilibili.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-video-douyin",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-douyin.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-shopping",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-ecommerce@cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-logistics-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-netdisk",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-netdisk-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-food",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-food-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-education",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-education-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-hospital",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-hospital-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-auto",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-automobile-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-daily-games",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-category-games-cn.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "cn-stock-eastmoney",
+        "format": "binary",
+        "url": "https://cdn.jsdmirror.com/gh/SagerNet/sing-geosite@rule-set/geosite-eastmoney.srs",
+        "http_client": "下载",
+        "update_interval": "1d"
+      }
+    ],
+    "final": "Default",
+    "default_http_client": "下载",
+    "auto_detect_interface": true,
+    "default_domain_resolver": {
+      "server": "dns-local"
+    }
+  },
+  "services": [
+    {
+      "type": "api",
+      "tag": "api-service",
+      "listen": "0.0.0.0",
+      "listen_port": 9191,
+      "dashboard": {
+        "enabled": true,
+        "path": "dashboard",
+        "download_url": "https://gh-proxy.com/https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip",
+        "http_client": "下载",
+        "update_interval": "1d"
+      }
+    }
+  ],
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "/etc/sing-box/cache.db",
+      "cache_id": "default",
+      "store_fakeip": true,
+      "store_dns": true
+    }
+  }
+}
