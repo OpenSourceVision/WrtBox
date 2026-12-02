@@ -61,7 +61,7 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 
 ## 文档
 
-[运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 拦截路径、行为差异与选型。
+[运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 机制、约束与选型。
 
 ## 目录
 
