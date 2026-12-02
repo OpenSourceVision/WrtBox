@@ -21,9 +21,6 @@ msgstr "状态"
 msgid "Service"
 msgstr "服务"
 
-msgid "Service Status"
-msgstr "服务状态"
-
 msgid "Core"
 msgstr "内核"
 

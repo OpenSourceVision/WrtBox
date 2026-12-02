@@ -339,9 +339,6 @@ msgstr ""
 msgid "Service"
 msgstr ""
 
-msgid "Service Status"
-msgstr ""
-
 msgid "Service did not reach the requested state. Check the system log."
 msgstr ""
 
