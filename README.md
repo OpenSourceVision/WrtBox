@@ -80,14 +80,15 @@ apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core kmod-sched kmod-nft-tp
 # SSH 登录路由器后执行，会先问一次确认
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
 
+# 国内网络直连 raw 常被阻断，套一层加速前缀（ghfast / gh-proxy 任选）
+wget -qO- https://ghfast.top/https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
+
 # 只看会删什么，一个字节都不动
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- --dry-run
 
 # 无人值守 / 保留配置 / 删前备份到 /root
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- -y -b
 ```
-
-GitHub 直连不稳时给地址套一层加速前缀，例如 `https://ghfast.top/https://raw.githubusercontent.com/...`。
 
 脚本流程：
 
