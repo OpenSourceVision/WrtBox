@@ -300,6 +300,15 @@
 	font-size: 0.82rem;
 }
 
+/* Interception mode is the one value meant to be read at a glance, so it gets
+ * weight and a monospace face rather than another pale chip. */
+.wrtbox-mode {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.9rem;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
 /* ---------- Buttons ---------- */
 
 /* Every button is solid-filled: outlined buttons lost their border and text in

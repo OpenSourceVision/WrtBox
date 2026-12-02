@@ -59,6 +59,10 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 | `-k` | 保留配置与订阅 |
 | `-b` | 执行前备份到 `/root` |
 
+## 文档
+
+[运行模式：TUN 与 eBPF](docs/runtime-modes.md) — 拦截路径、行为差异与选型。
+
 ## 目录
 
 | 用途 | 路径 |

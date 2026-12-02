@@ -790,6 +790,23 @@ return view.extend({
 			modeChips.appendChild(E('span', {}, _('None')));
 		}
 
+		/* sum.mode comes from the backend; the fallback keeps working with a
+		 * summary cached by an older build, where only the raw inbound list
+		 * exists. */
+		var modeKey = sum.mode || '';
+		if (!modeKey) {
+			var hasTun = false, hasEbpf = false;
+			modes.forEach(function(mode) {
+				if (/^tun\b/.test(mode)) hasTun = true;
+				else if (/^ebpf\b/.test(mode)) hasEbpf = true;
+			});
+			modeKey = (hasTun && hasEbpf) ? 'both' : (hasTun ? 'tun' : (hasEbpf ? 'ebpf' : ''));
+		}
+		var modeLabels = { tun: 'TUN', ebpf: 'eBPF', both: 'TUN + eBPF' };
+		var modeEl = modeLabels[modeKey]
+			? E('span', { 'class': 'wrtbox-mode' }, modeLabels[modeKey])
+			: '-';
+
 		var portParts = [];
 		if (sum.api_port) portParts.push('API ' + sum.api_port);
 		if (sum.clash_port) portParts.push('Clash ' + sum.clash_port);
@@ -801,6 +818,7 @@ return view.extend({
 		var serviceCard = makeCard(makeHead(_('Service Status'), statusBadge), [
 			E('div', { 'class': 'wrtbox-kv-list' }, [
 				makeRow(_('Profile'), st.active_profile_name || _('None')),
+				makeRow(_('Runtime Mode'), modeEl),
 				makeRow(_('Inbounds'), modeChips),
 				makeRow(_('Panel Port'), portParts.length ? portParts.join(' · ') : '-')
 			]),

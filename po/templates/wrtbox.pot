@@ -321,6 +321,9 @@ msgstr ""
 msgid "Runs every day at the router local time."
 msgstr ""
 
+msgid "Runtime Mode"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
