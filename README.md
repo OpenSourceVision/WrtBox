@@ -61,14 +61,14 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 
 ## 模板
 
-两份配置可直接套用，除订阅地址外与线上一致。导入后把 `providers[0].url` 换成自己的订阅即可。
+两份配置可直接套用，订阅地址为占位符，导入后替换 `providers[0].url` 即可。
 
 | 文件 | 入站 | 说明 |
 | :--- | :--- | :--- |
 | [openwrt-tun.json](templates/openwrt-tun.json) | `tun` | 兼容优先，需 `/dev/net/tun`、nftables |
 | [openwrt-ebpf.json](templates/openwrt-ebpf.json) | `ebpf` | 无设备无路由改动，需内核 BPF/TC 与 cgroup v2 |
 
-分组结构相同：`Default` 选 `Manual` / `Auto` / `FR` / `SG` / `US`，区域组再按名称筛出 `-Pool`，无可用节点时回落到 `Auto`。
+分组三个：`Default` 在 `Auto` / `Manual` 之间选，`Manual` 手选节点，`Auto` 按延迟自动选，两者共用同一份订阅。两份模板除入站段与引用它的那条规则外完全一致。
 
 ## 文档
 

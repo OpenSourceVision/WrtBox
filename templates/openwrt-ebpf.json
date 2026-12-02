@@ -224,10 +224,6 @@
     {
       "type": "ebpf",
       "tag": "ebpf-in",
-      "network": [
-        "tcp",
-        "udp"
-      ],
       "udp_timeout": "5m",
       "fakeip_icmp": "reply",
       "local": {
@@ -273,10 +269,7 @@
       "tag": "Default",
       "outbounds": [
         "Auto",
-        "Manual",
-        "FR",
-        "SG",
-        "US"
+        "Manual"
       ],
       "interrupt_exist_connections": false
     },
@@ -299,93 +292,6 @@
       "tolerance": 0,
       "idle_timeout": "5m",
       "interrupt_exist_connections": true
-    },
-    {
-      "type": "urltest",
-      "tag": "FR-Pool",
-      "providers": [
-        "go"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "include": "(?i)(?:^|[^A-Za-z])FR(?:[^A-Za-z]|$)|法国|法兰西|France|🇫🇷"
-    },
-    {
-      "type": "urltest",
-      "tag": "SG-Pool",
-      "providers": [
-        "go"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "include": "(?i)(?:^|[^A-Za-z])(?:SG|SGP)(?:[^A-Za-z]|$)|新加坡|狮城|Singapore|🇸🇬"
-    },
-    {
-      "type": "urltest",
-      "tag": "US-Pool",
-      "providers": [
-        "go"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "include": "(?i)(?:^|[^A-Za-z])(?:US|USA)(?:[^A-Za-z]|$)|美国|United[ -]?States?|America|🇺🇸"
-    },
-    {
-      "type": "urltest",
-      "tag": "FR",
-      "outbounds": [
-        "FR-Pool",
-        "Auto"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "fallback": {
-        "enabled": true
-      }
-    },
-    {
-      "type": "urltest",
-      "tag": "SG",
-      "outbounds": [
-        "SG-Pool",
-        "Auto"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "fallback": {
-        "enabled": true
-      }
-    },
-    {
-      "type": "urltest",
-      "tag": "US",
-      "outbounds": [
-        "US-Pool",
-        "Auto"
-      ],
-      "url": "https://www.gstatic.com/generate_204",
-      "interval": "1m",
-      "tolerance": 0,
-      "idle_timeout": "5m",
-      "interrupt_exist_connections": true,
-      "fallback": {
-        "enabled": true
-      }
     },
     {
       "type": "direct",
