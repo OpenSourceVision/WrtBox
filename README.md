@@ -8,10 +8,6 @@
 
 </div>
 
-<div align="center">
-  <img src="screenshot.png" alt="WrtBox UI" width="100%" />
-</div>
-
 OpenWrt 25+ 的 sing-box 面板。`apk` 全架构通装，内核按设备架构自动匹配。
 
 ## 安装
