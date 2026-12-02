@@ -1,0 +1,5 @@
+# These files are shipped as-is inside the .apk and run on Linux, so they must
+# keep LF line endings even when the repo is checked out on Windows. A CRLF
+# shell script fails on the device with "/bin/sh^M: not found".
+* text=auto eol=lf
+*.png binary

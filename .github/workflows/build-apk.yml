@@ -169,6 +169,7 @@ jobs:
             --exclude='.git' \
             --exclude='.github' \
             --exclude='.aistudio' \
+            --exclude='.workbuddy' \
             --exclude='public' \
             --exclude='sdk' \
             --exclude='out' \

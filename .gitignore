@@ -13,3 +13,6 @@ package.json
 bun.lock
 public/
 
+
+# local working files (screenshots drafts, memory, test harness)
+.workbuddy/

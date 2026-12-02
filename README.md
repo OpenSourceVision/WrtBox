@@ -35,28 +35,40 @@ apk add --allow-untrusted /tmp/luci-app-wrtbox-*.apk
 
 ## 依赖说明（sing-box 运行环境）
 
-由于本插件默认不强绑定所有内核模块，请根据你配置文件中使用的入站模式提前安装对应依赖：
+插件安装完成后会自动执行一次依赖检测（`/usr/libexec/wrtbox/dep-check.sh ensure`），逐个判断：**已装 → 跳过；未装但软件源里有 → 自动安装；软件源里没有（内核已内建 / 该固件不带）→ 跳过并记录日志**，任何一步失败都不会影响插件本身的安装。服务每次启动时若检测到内核版本变化（固件升级后 kmod ABI 全失效），也会重新检测一遍。
+
+手动查看/补齐：
+
+```sh
+/usr/libexec/wrtbox/dep-check.sh check    # 只检查：ok / miss / n/a
+/usr/libexec/wrtbox/dep-check.sh ensure   # 缺什么装什么
+```
 
 | 依赖包 | 适用场景 | 说明 |
 | :--- | :--- | :--- |
 | `kmod-tun` | **TUN 模式** | 创建 `tun` 虚拟网卡，使用 `tun` 入站时必装 |
-| `kmod-inet-diag` | **基础诊断 / 进程匹配** | Socket 状态查询与连接信息诊断，建议必装 |
+| `kmod-inet-diag` | **基础诊断 / 进程匹配** | Socket 状态查询与连接信息诊断 |
+| `kmod-veth` | **eBPF 模式** | `ebpf` 入站会创建独立 TC veth 对；缺它会报 `create isolated TC veth (CONFIG_VETH and CAP_NET_ADMIN required): operation not supported` 并进入重启循环 |
+| `kmod-sched-core` | **eBPF 模式** | 提供 `sch_ingress`（clsact），即 TC 挂载点 |
+| `kmod-sched` | **eBPF 模式** | 提供 `cls_*` / `act_*` 分类器与动作 |
+| `nftables` | **TUN 模式防火墙规则** | 插件用独立 `inet wrtbox_tun` 表放行 tun 接口流量 |
 | `kmod-nft-tproxy` | **TProxy 透明代理** | 使用 `tproxy` 入站配合 `nftables` 劫持流量时必装 |
 | `kmod-nft-socket` | **TProxy / Socket 匹配** | 配合 `tproxy` 识别本地 Socket 防止回环时必装 |
 | `kmod-nft-queue` | **NFQUEUE 队列** | 使用基于 `nftables` `queue` 转发的规则时必装 |
 | `ip-full` | **策略路由（推荐）** | 提供完整 `ip rule` / `ip route` 支持，部分 `tun` 路由场景建议安装 |
-| `ca-bundle` | **TLS 证书** | HTTPS 订阅拉取与 TLS 校验（安装本插件时已自动附带） |
+| `ca-bundle` | **TLS 证书**（包依赖，必装） | HTTPS 订阅拉取与 TLS 校验 |
 
 ### 一键安装常用依赖
 
 ```sh
 apk update
-apk add kmod-tun kmod-inet-diag kmod-nft-tproxy kmod-nft-socket kmod-nft-queue ip-full ca-bundle
+apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core kmod-sched kmod-nft-tproxy kmod-nft-socket kmod-nft-queue ip-full
 ```
 
 > [!NOTE]
-> - 如果你仅使用 **TUN 模式**，通常安装 `kmod-tun kmod-inet-diag ip-full` 即可；如需同时兼容 TProxy / NFQUEUE 规则，建议全部安装。
-> - 部分第三方固件已将 `TUN` 或 `NFT_TPROXY` 直接编译进内核，或需与固件内核版本一致才能安装 `kmod-*`；若提示内核版本不匹配，请使用对应固件软件源或自行确认内核已内置相关特性。
+> - `kmod-*` 必须与固件内核版本严格一致，请始终用本机包管理器安装（`apk add` / `opkg install`），不要跨设备拷贝安装包；
+> - 部分第三方固件已将 `TUN` / `VETH` / `NFT_TPROXY` 直接编译进内核，此时对应 `kmod-*` 包不存在，检测会显示 `n/a` 并跳过，不影响使用；
+> - 固件升级后内核 ABI 变化，kmod 需要重新安装，插件下次启动会自动重新检测。
 
 ---
 
