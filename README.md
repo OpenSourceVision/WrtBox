@@ -98,11 +98,14 @@ wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninsta
 | 2 | `init.d stop` + `disable`，按可执行文件路径杀掉 `/usr/libexec/wrtbox/sing-box`（不误伤系统自带 sing-box） |
 | 3 | 删除 nft 表 `inet wrtbox_tun`，清掉 `/etc/crontabs/root` 里的订阅更新任务 |
 | 4 | 卸载主包与 `luci-i18n-wrtbox-*` 翻译包（翻译包依赖主包，必须先删，否则 apk 会拒绝） |
-| 5 | 兜底清理 `/etc/wrtbox`、`/usr/libexec/wrtbox`、`/tmp/wrtbox*`、菜单 / ACL / ucode / CSS / lmo 残留 |
-| 6 | 重载 rpcd、清 LuCI 缓存，逐条复查残留，全部干净才返回 0 |
+| 5 | 按清单清 `/etc/wrtbox`、`/usr/libexec/wrtbox`、`/tmp/wrtbox*`、`/tmp/.uci/wrtbox`、`procd` 锁、菜单 / ACL / ucode / CSS / lmo 残留 |
+| 6 | **全盘兜底**：`find / -iname '*wrtbox*'` 再扫一遍，把升级后新增的、清单外的文件一起收掉 |
+| 7 | 重载 rpcd、清 LuCI 缓存，逐条复查残留（含全盘复查），全部干净才返回 0 |
 
 > [!NOTE]
-> `-k` 会保留 `/etc/wrtbox` 与 `/etc/config/wrtbox`（订阅与设置），只删程序；`-b` 会先打包到 `/root/wrtbox-backup-<时间>.tar.gz`。`/etc/sing-box` 不属于本插件，不会被删除。
+> `-k` 会保留 `/etc/wrtbox` 与 `/etc/config/wrtbox`（订阅与设置），只删程序；`-b` 会先打包到 `/root/wrtbox-backup-<时间>.tar.gz`。
+> 依赖包（`kmod-*`、`nftables` 等）**不会**被删除——它们可能被其他功能使用，需要时请自行 `apk del`。
+> 安装包本身（`/tmp/*.apk`、`/root/luci-*-wrtbox*.apk`）会保留并提示，方便你马上重装；`/etc/sing-box` 不属于本插件，不会被删除。
 
 ---
 
