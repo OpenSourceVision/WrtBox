@@ -74,38 +74,11 @@ apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core kmod-sched kmod-nft-tp
 
 ## 卸载
 
-除了包内文件，插件运行时还会留下内核二进制、订阅、cron 条目和 nft 表，`apk del` 不会回收这些。用仓库里的 [`uninstall.sh`](uninstall.sh) 一次清干净，可 SSH 远程一键调用：
-
 ```sh
-# SSH 登录路由器后执行，会先问一次确认
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
-
-# 国内网络直连 raw 常被阻断，套一层加速前缀（ghfast / gh-proxy 任选）
-wget -qO- https://ghfast.top/https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
-
-# 只看会删什么，一个字节都不动
-wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- --dry-run
-
-# 无人值守 / 保留配置 / 删前备份到 /root
-wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- -y -b
 ```
 
-脚本流程：
-
-| 步骤 | 动作 |
-| :--- | :--- |
-| 1 | 检查 root 与包管理器（apk / opkg），统计将释放的空间 |
-| 2 | `init.d stop` + `disable`，按可执行文件路径杀掉 `/usr/libexec/wrtbox/sing-box`（不误伤系统自带 sing-box） |
-| 3 | 删除 nft 表 `inet wrtbox_tun`，清掉 `/etc/crontabs/root` 里的订阅更新任务 |
-| 4 | 卸载主包与 `luci-i18n-wrtbox-*` 翻译包（翻译包依赖主包，必须先删，否则 apk 会拒绝） |
-| 5 | 按清单清 `/etc/wrtbox`、`/usr/libexec/wrtbox`、`/tmp/wrtbox*`、`/tmp/.uci/wrtbox`、`procd` 锁、菜单 / ACL / ucode / CSS / lmo 残留 |
-| 6 | **全盘兜底**：`find / -iname '*wrtbox*'` 再扫一遍，把升级后新增的、清单外的文件一起收掉 |
-| 7 | 重载 rpcd、清 LuCI 缓存，逐条复查残留（含全盘复查），全部干净才返回 0 |
-
-> [!NOTE]
-> `-k` 会保留 `/etc/wrtbox` 与 `/etc/config/wrtbox`（订阅与设置），只删程序；`-b` 会先打包到 `/root/wrtbox-backup-<时间>.tar.gz`。
-> 依赖包（`kmod-*`、`nftables` 等）**不会**被删除——它们可能被其他功能使用，需要时请自行 `apk del`。
-> 安装包本身（`/tmp/*.apk`、`/root/luci-*-wrtbox*.apk`）会保留并提示，方便你马上重装；`/etc/sing-box` 不属于本插件，不会被删除。
+清掉包、配置、订阅、内核、计划任务、nft 表与缓存，依赖包保留。国内直连不通时给地址加 `https://ghfast.top/` 前缀；`-n` 演练、`-y` 免确认、`-k` 留配置、`-b` 先备份到 `/root`。
 
 ---
 
