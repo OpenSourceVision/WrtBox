@@ -8,7 +8,7 @@
 
 </div>
 
-OpenWrt 25+ 的 sing-box 面板。`apk` 全架构通装，内核按设备架构自动匹配。
+               OpenWrt 25+ 的 sing-box 面板。全架构通装，内核按设备架构自动匹配。
 
 ## 安装
 
@@ -39,10 +39,14 @@ apk update && apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core kmod-sch
 ## 卸载
 
 ```sh
+# CDN
+wget -qO- https://cdn.jsdelivr.net/gh/OpenSourceVision/WrtBox@main/uninstall.sh | sh
+
+# 直连
 wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
 ```
 
-清掉包、配置、订阅、内核、计划任务、nft 表与缓存，依赖包保留。直连不通时给地址加 `https://ghfast.top/` 前缀；`-n` 演练、`-y` 免确认、`-k` 留配置、`-b` 先备份到 `/root`。
+清掉包、配置、订阅、内核、计划任务、nft 表与缓存，依赖包保留。CDN 与直连都不通时，给 raw 地址加 `https://ghfast.top/` 前缀；`-n` 演练、`-y` 免确认、`-k` 留配置、`-b` 先备份到 `/root`。jsDelivr 有缓存，脚本更新后可能滞后数小时。
 
 ## 目录
 
