@@ -72,6 +72,39 @@ apk add kmod-tun kmod-inet-diag kmod-veth kmod-sched-core kmod-sched kmod-nft-tp
 
 ---
 
+## 卸载
+
+除了包内文件，插件运行时还会留下内核二进制、订阅、cron 条目和 nft 表，`apk del` 不会回收这些。用仓库里的 [`uninstall.sh`](uninstall.sh) 一次清干净，可 SSH 远程一键调用：
+
+```sh
+# SSH 登录路由器后执行，会先问一次确认
+wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh
+
+# 只看会删什么，一个字节都不动
+wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- --dry-run
+
+# 无人值守 / 保留配置 / 删前备份到 /root
+wget -qO- https://raw.githubusercontent.com/OpenSourceVision/WrtBox/main/uninstall.sh | sh -s -- -y -b
+```
+
+GitHub 直连不稳时给地址套一层加速前缀，例如 `https://ghfast.top/https://raw.githubusercontent.com/...`。
+
+脚本流程：
+
+| 步骤 | 动作 |
+| :--- | :--- |
+| 1 | 检查 root 与包管理器（apk / opkg），统计将释放的空间 |
+| 2 | `init.d stop` + `disable`，按可执行文件路径杀掉 `/usr/libexec/wrtbox/sing-box`（不误伤系统自带 sing-box） |
+| 3 | 删除 nft 表 `inet wrtbox_tun`，清掉 `/etc/crontabs/root` 里的订阅更新任务 |
+| 4 | 卸载主包与 `luci-i18n-wrtbox-*` 翻译包（翻译包依赖主包，必须先删，否则 apk 会拒绝） |
+| 5 | 兜底清理 `/etc/wrtbox`、`/usr/libexec/wrtbox`、`/tmp/wrtbox*`、菜单 / ACL / ucode / CSS / lmo 残留 |
+| 6 | 重载 rpcd、清 LuCI 缓存，逐条复查残留，全部干净才返回 0 |
+
+> [!NOTE]
+> `-k` 会保留 `/etc/wrtbox` 与 `/etc/config/wrtbox`（订阅与设置），只删程序；`-b` 会先打包到 `/root/wrtbox-backup-<时间>.tar.gz`。`/etc/sing-box` 不属于本插件，不会被删除。
+
+---
+
 ## 目录说明
 
 | 用途 | 路径 |
