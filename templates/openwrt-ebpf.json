@@ -3,7 +3,7 @@
   "providers": [
     {
       "type": "remote",
-      "tag": "",
+      "tag": "sub",
       "health_check": {
         "enabled": true,
         "url": "https://www.gstatic.com/generate_204",
