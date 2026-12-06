@@ -178,10 +178,12 @@ jobs:
             --exclude='node_modules' \
             ../ package/luci-app-wrtbox/
 
+          # chmod only what the package actually ships: a path left behind
+          # after a script is retired turns this step into a hard failure
+          # (chmod: cannot access ... No such file or directory).
           chmod 0755 \
             package/luci-app-wrtbox/root/etc/init.d/wrtbox \
             package/luci-app-wrtbox/root/etc/uci-defaults/99-wrtbox \
-            package/luci-app-wrtbox/root/etc/hotplug.d/iface/99-wrtbox \
             package/luci-app-wrtbox/root/etc/hotplug.d/firewall/99-wrtbox \
             package/luci-app-wrtbox/root/usr/libexec/wrtbox/*
 
