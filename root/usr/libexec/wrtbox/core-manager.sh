@@ -10,7 +10,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="8"
+CORE_MANAGER_REV="9"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -162,7 +162,7 @@ cdn_list() {
 # force a fresh full probe for diagnostics: that measures mirrors even when
 # acceleration is off and never writes the shared cache.
 probe_sources() {
-	local force="${1:-0}" now cached cts ctag tag tmp i prefix url res code
+	local force="${1:-0}" now cached cts ctag tag tmp i prefix url res code ranked best
 
 	if [ "$force" != 1 ] && ! cdn_enabled; then
 		return 0
@@ -207,14 +207,20 @@ probe_sources() {
 	wait
 
 	if [ -n "$(ls -A "$tmp" 2>/dev/null)" ]; then
+		ranked="$(cat "${tmp}"/* 2>/dev/null | sort -n)"
+		log_task "CDN latency probe: ${i} mirrors raced in parallel"
+		printf '%s\n' "$ranked" | awk -F'\t' '{ printf "  %s  %s ms\n", $2, $1 }' | \
+			while IFS= read -r line; do log_task "$line"; done
+		best="$(printf '%s\n' "$ranked" | head -n 1)"
+		log_task "CDN feed fastest: $(printf '%s' "$best" | cut -f2) ($(printf '%s' "$best" | cut -f1) ms)"
 		if [ "$force" = 1 ]; then
-			cat "${tmp}"/* 2>/dev/null | sort -n
+			printf '%s\n' "$ranked"
 		else
 			{
 				printf '%s %s\n' "$now" "$tag"
-				cat "${tmp}"/* 2>/dev/null | sort -n
+				printf '%s\n' "$ranked"
 			} > "$SOURCE_CACHE"
-			sed -n '2,$p' "$SOURCE_CACHE"
+			printf '%s\n' "$ranked"
 		fi
 		rm -rf "$tmp"
 		return 0
@@ -249,42 +255,101 @@ top_sources() {
 	ordered_sources | awk 'NR <= 3'
 }
 
-# Rank every CDN by how fast it actually delivers the asset, measured with a
-# 512 KB range request against the real file. Feed latency says little about a
-# 30 MB transfer, so the download order comes from this race, not from the
-# feed probe. With acceleration off there is nothing to measure and direct
-# GitHub is never part of this race. Empty output means no mirror served the
-# range; the caller falls back to the feed-probe order (still CDN only).
+# Measure every CDN against the real asset, in two stages:
+#   1. handshake - a tiny parallel range request weeds out dead mirrors fast
+#   2. speed test - each surviving mirror is measured on its own, with the
+#      full WAN link, because the real download uses one source only.
+# A single fully-parallel race splits the link ten ways and under-reports every
+# mirror (measured: 114 KB/s parallel vs 367 KB/s alone for the same mirror),
+# which also scrambles the ranking below the winner. Serial-only is accurate
+# but wastes time waiting out dead mirrors (22s on the test device); the
+# handshake removes those first. Every mirror, excluded ones included, is
+# written to the task log with its status and measured speed.
 rank_asset_sources() {
 	local url="$1"
 	local dir="/tmp/wrtbox_speed_$$"
-	local i=0 prefix speed code res u list
+	local i=0 count=0 alive=0 prefix code res u list ranked best best_kb
+	local speed tt kb
 
 	cdn_enabled || return 0
 	list="$(cdn_list)"
 
 	rm -rf "$dir"
 	mkdir -p "$dir" || return 1
+	for prefix in $list; do count=$((count + 1)); done
+	log_task "CDN handshake: ${count} mirrors, tiny range in parallel"
+
+	# Stage 1: parallel handshake. Only 2xx/3xx mirrors survive.
+	i=0
 	for prefix in $list; do
 		i=$((i + 1))
 		(
 			u="$(prefix_url "$prefix" "$url")"
-			res="$(curl -fsSL -r 0-524287 -o /dev/null -w '%{http_code} %{speed_download}' \
-				--connect-timeout 4 --max-time 8 \
+			res="$(curl -fsSL -r 0-1023 -o /dev/null -w '%{http_code} %{time_total}' \
+				--connect-timeout 3 --max-time 4 \
 				-H "User-Agent: luci-app-wrtbox" "$u" 2>/dev/null)"
 			code="$(printf '%s' "$res" | awk '{ print $1 }')"
-			speed="$(printf '%s' "$res" | awk '{ printf "%d", $2 }')"
-			case "$code" in
-				''|*[!0-9]*) exit 0 ;;
-			esac
-			[ "$code" -ge 200 ] && [ "$code" -lt 400 ] || exit 0
-			case "$speed" in ''|*[!0-9]*) exit 0 ;; esac
-			[ "$speed" -gt 0 ] || exit 0
-			printf '%s\t%s\n' "$speed" "$prefix" >> "$dir/$i"
+			case "$code" in ''|*[!0-9]*) code=0 ;; esac
+			if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+				printf '%s\t%s\n' "$(printf '%s' "$res" | awk '{ printf "%d", $2 * 1000 }')" "$prefix" > "$dir/ok.$i"
+			else
+				printf '%s\t%s\n' "$code" "$prefix" > "$dir/bad.$i"
+			fi
 		) &
 	done
 	wait
-	cat "$dir"/* 2>/dev/null | sort -rn | cut -f2
+
+	i=0
+	for prefix in $list; do
+		i=$((i + 1))
+		if [ -f "$dir/ok.$i" ]; then
+			alive=$((alive + 1))
+			log_task "  ${prefix}  OK  ($(cut -f1 "$dir/ok.$i") ms to first byte)"
+		else
+			code="$(cut -f1 "$dir/bad.$i" 2>/dev/null)"
+			if [ "${code:-0}" = "0" ]; then
+				log_task "  ${prefix}  0 KB/s  (excluded: unreachable / timeout)"
+			else
+				log_task "  ${prefix}  0 KB/s  (excluded: http ${code})"
+			fi
+		fi
+	done
+	log_task "CDN speed test: ${alive} alive mirrors, one at a time (full bandwidth)"
+
+	# Stage 2: serial bandwidth measurement on the surviving mirrors only.
+	i=0
+	for prefix in $list; do
+		i=$((i + 1))
+		[ -f "$dir/ok.$i" ] || continue
+		u="$(prefix_url "$prefix" "$url")"
+		res="$(curl -fsSL -r 0-524287 -o /dev/null \
+			-w '%{http_code} %{speed_download} %{time_total}' \
+			--connect-timeout 3 --max-time 5 \
+			-H "User-Agent: luci-app-wrtbox" "$u" 2>/dev/null)"
+		code="$(printf '%s' "$res" | awk '{ print $1 }')"
+		speed="$(printf '%s' "$res" | awk '{ printf "%d", $2 }')"
+		tt="$(printf '%s' "$res" | awk '{ print $3 }')"
+		case "$code" in ''|*[!0-9]*) code=0 ;; esac
+		case "$speed" in ''|*[!0-9]*) speed=0 ;; esac
+		[ -n "$tt" ] || tt=0
+		kb="$(awk -v s="$speed" 'BEGIN{ printf "%.0f", s/1024 }')"
+		if [ "$code" -ge 200 ] && [ "$code" -lt 400 ] && [ "$speed" -gt 0 ]; then
+			printf '%s\t%s\n' "$speed" "$prefix" > "$dir/speed.$i"
+			log_task "  ${prefix}  ${kb} KB/s  (${tt}s)"
+		else
+			log_task "  ${prefix}  0 KB/s  (speed test failed / http ${code}, ${tt}s)"
+		fi
+	done
+
+	ranked="$(cat "$dir"/speed.* 2>/dev/null | sort -rn)"
+	if [ -n "$ranked" ]; then
+		best="$(printf '%s\n' "$ranked" | head -n 1)"
+		best_kb="$(awk -v s="$(printf '%s' "$best" | cut -f1)" 'BEGIN{ printf "%.0f", s/1024 }')"
+		log_task "CDN fastest: $(printf '%s' "$best" | cut -f2) (${best_kb} KB/s)"
+		printf '%s\n' "$ranked" | cut -f2
+	else
+		log_task "CDN speed test: no mirror served the range, falling back to feed-probe order"
+	fi
 	rm -rf "$dir"
 }
 
@@ -708,7 +773,7 @@ download_asset() {
 	# order follows as a fallback for mirrors that refuse range requests. With
 	# it off, go straight to direct GitHub - no probing, no "measuring" message.
 	if cdn_enabled; then
-		set_task_state "running" 30 "Measuring mirrors..."
+		set_task_state "running" 30 "Checking and measuring all CDN mirrors..."
 		measured="$(rank_asset_sources "$raw_url")"
 		fallback="$(ordered_sources 2>/dev/null)"
 		order="$( { printf '%s\n' "$measured"; printf '%s\n' "$fallback"; } | awk 'NF && !seen[$0]++' )"
@@ -720,6 +785,8 @@ download_asset() {
 		log_task "no CDN mirror available; cannot download"
 		return 1
 	fi
+
+	log_task "Download source order: $(printf '%s\n' "$order" | head -n 5 | tr '\n' ' ')"
 
 	for prefix in $order; do
 		url="$(prefix_url "$prefix" "$raw_url")"
