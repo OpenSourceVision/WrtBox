@@ -13,7 +13,8 @@ const TASK_LOCK = '/tmp/wrtbox_core_update.lock';
 const TASK_LOG = '/tmp/log/wrtbox-tasks.log';
 const CORE_LOG = '/tmp/log/sing-box.log';
 const CORE_LOG_MAX = 1048576;
-const CHECK_PREFIX = '/tmp/wrtbox_check_';
+const CHECK_FILE = '/tmp/wrtbox_check.json';
+const RELEASE_CACHE = '/tmp/wrtbox_release.json';
 const RELEASE_TTL = 600;
 
 function shellQuote(s) {
@@ -286,8 +287,8 @@ function cachedSummary(path, tag) {
 
 /* ---------- background release checks ---------- */
 
-function readReleaseCache(ch) {
-	let raw = fs.readfile('/tmp/wrtbox_release_' + ch + '.json');
+function readReleaseCache() {
+	let raw = fs.readfile(RELEASE_CACHE);
 	if (!raw) return null;
 
 	let nl = index(raw, '\n');
@@ -303,8 +304,8 @@ function readReleaseCache(ch) {
 	}
 }
 
-function checkRunning(ch) {
-	let lock = CHECK_PREFIX + ch + '.lock';
+function checkRunning() {
+	let lock = CHECK_FILE + '.lock';
 	if (!fs.stat(lock)) return false;
 
 	let pid = trim(fs.readfile(lock) || '');
@@ -317,22 +318,25 @@ function checkRunning(ch) {
  * UI (and made the browser XHR time out). It now runs detached and the front
  * end polls get_core_check for the result.
  */
-function startCheck(ch, force) {
-	let out = CHECK_PREFIX + ch + '.json';
+function startCheck(force) {
+	let out = CHECK_FILE;
 	let tmp = out + '.tmp';
-	let lock = CHECK_PREFIX + ch + '.lock';
-	/* The lock must carry the pid of the process that actually runs the check.
-	 * $$ inside a backgrounded subshell is the wrapper shell's pid, which exits
-	 * immediately, so checkRunning() would report false while the job is still
-	 * fetching and the first poll would see a tag-less result ("unknown").
-	 * The inner sh writes its own pid and execs the manager, keeping that pid.
-	 * The result is renamed into place so pollers never read a partial file. */
-	let inner = sprintf('rm -f %s %s %s; /bin/sh -c %s %s %s check %s "" %s > %s 2>/dev/null; mv -f %s %s; rm -f %s',
-		shellQuote(out), shellQuote(tmp), shellQuote(lock),
-		shellQuote('echo $$ > "$0"; exec "$@"'), shellQuote(lock), CORE_MANAGER, shellQuote(ch), force,
-		shellQuote(tmp), shellQuote(tmp), shellQuote(out), shellQuote(lock));
+	let lock = CHECK_FILE + '.lock';
+	let runner = CHECK_FILE + '.run';
+	/* The lock must carry the pid of the shell that runs the check, so
+	 * checkRunning() keeps reporting true for as long as the job lives.
+	 * The runner is a written-out script rather than a nested `sh -c "..."`:
+	 * the quoting in that form is fragile and silently stopped launching the
+	 * job once the release-channel argument was dropped. The result is renamed
+	 * into place so pollers never read a partial file. */
+	let script = '#!/bin/sh\n'
+		+ 'echo $$ > ' + shellQuote(lock) + '\n'
+		+ shellQuote(CORE_MANAGER) + ' check "" ' + shellQuote(force) + ' > ' + shellQuote(tmp) + ' 2>/dev/null\n'
+		+ 'mv -f ' + shellQuote(tmp) + ' ' + shellQuote(out) + '\n'
+		+ 'rm -f ' + shellQuote(lock) + ' ' + shellQuote(runner) + '\n';
 
-	system(['/bin/sh', '-c', '(' + inner + ') >/dev/null 2>&1 &']);
+	fs.writefile(runner, script);
+	system(['/bin/sh', '-c', '/bin/sh ' + shellQuote(runner) + ' >/dev/null 2>&1 &']);
 }
 
 return {
@@ -368,7 +372,6 @@ return {
 					core_exists: coreExists,
 					core_version: coreVersion,
 					core_tag: getMainOpt(cursor, 'core_tag', ''),
-					core_channel: getMainOpt(cursor, 'core_channel', 'stable'),
 					cdn_mode: getMainOpt(cursor, 'cdn_mode', 'auto'),
 					cdn_custom: getMainOpt(cursor, 'cdn_custom', ''),
 					arch: arch,
@@ -403,37 +406,29 @@ return {
 		},
 
 		check_core_update: {
-			args: { channel: '', force: '' },
+			args: { force: '' },
 			call: function(req) {
-				let cursor = uci.cursor();
-				let ch = req.args.channel || getMainOpt(cursor, 'core_channel', 'stable');
-				if (index(['stable', 'prerelease'], ch) < 0) ch = 'stable';
 				let force = (req.args.force == '1' || req.args.force === true) ? '1' : '0';
 
-				if (!checkRunning(ch)) {
+				if (!checkRunning()) {
 					if (force != '1') {
-						let cached = readReleaseCache(ch);
+						let cached = readReleaseCache();
 						if (cached) {
 							cached.pending = false;
 							return cached;
 						}
 					}
-					startCheck(ch, force);
+					startCheck(force);
 				}
 
-				return { ok: true, pending: true, channel: ch };
+				return { ok: true, pending: true };
 			}
 		},
 
 		get_core_check: {
-			args: { channel: '' },
-			call: function(req) {
-				let cursor = uci.cursor();
-				let ch = req.args.channel || getMainOpt(cursor, 'core_channel', 'stable');
-				if (index(['stable', 'prerelease'], ch) < 0) ch = 'stable';
-
-				let running = checkRunning(ch);
-				let raw = fs.readfile(CHECK_PREFIX + ch + '.json');
+			call: function() {
+				let running = checkRunning();
+				let raw = fs.readfile(CHECK_FILE);
 				if (raw) {
 					try {
 						let res = json(raw);
@@ -442,16 +437,13 @@ return {
 					} catch (e) {}
 				}
 
-				return { ok: true, pending: running, channel: ch };
+				return { ok: true, pending: running };
 			}
 		},
 
 		install_core: {
-			args: { channel: '', tag: '' },
+			args: { tag: '' },
 			call: function(req) {
-				let cursor = uci.cursor();
-				let ch = req.args.channel || getMainOpt(cursor, 'core_channel', 'stable');
-				if (index(['stable', 'prerelease'], ch) < 0) ch = 'stable';
 				let tag = req.args.tag || '';
 				if (tag != '' && !match(tag, /^[a-zA-Z0-9._-]+$/)) {
 					return { ok: false, error: 'Invalid tag format' };
@@ -464,7 +456,7 @@ return {
 					}
 				}
 
-				let cmd = '/usr/libexec/wrtbox/core-manager.sh install ' + shellQuote(ch) + ' ' + shellQuote(tag) + ' >/dev/null 2>&1 &';
+				let cmd = '/usr/libexec/wrtbox/core-manager.sh install ' + shellQuote(tag) + ' >/dev/null 2>&1 &';
 				system(['/bin/sh', '-c', cmd]);
 				return { ok: true, started: true };
 			}
@@ -521,14 +513,10 @@ return {
 		},
 
 		save_core_settings: {
-			args: { channel: '', cdn_mode: '', cdn_custom: '' },
+			args: { cdn_mode: '', cdn_custom: '' },
 			call: function(req) {
-				let channel = req.args.channel || '';
 				let mode = req.args.cdn_mode || '';
 				let custom = trim(req.args.cdn_custom || '');
-				if (channel != '' && index(['stable', 'prerelease'], channel) < 0) {
-					return { ok: false, error: 'Invalid release channel' };
-				}
 				if (mode != '' && index(['auto', 'off'], mode) < 0) {
 					return { ok: false, error: 'Invalid download mode' };
 				}
@@ -536,11 +524,10 @@ return {
 					return { ok: false, error: 'Invalid CDN prefix' };
 				}
 				let cursor = uci.cursor();
-				if (channel != '') cursor.set('wrtbox', 'main', 'core_channel', channel);
 				if (mode != '') cursor.set('wrtbox', 'main', 'cdn_mode', mode);
 				cursor.set('wrtbox', 'main', 'cdn_custom', custom);
 				cursor.commit('wrtbox');
-				return { ok: true, channel: channel, cdn_mode: mode, cdn_custom: custom };
+				return { ok: true, cdn_mode: mode, cdn_custom: custom };
 			}
 		},
 

@@ -18,19 +18,18 @@ var callServiceAction = rpc.declare({
 var callCheckCoreUpdate = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'check_core_update',
-	params: ['channel', 'force']
+	params: ['force']
 });
 
 var callGetCoreCheck = rpc.declare({
 	object: 'luci.wrtbox',
-	method: 'get_core_check',
-	params: ['channel']
+	method: 'get_core_check'
 });
 
 var callInstallCore = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'install_core',
-	params: ['channel', 'tag']
+	params: ['tag']
 });
 
 var callUninstallCore = rpc.declare({
@@ -52,13 +51,13 @@ var callSetAutostart = rpc.declare({
 var callSaveCoreSettings = rpc.declare({
 	object: 'luci.wrtbox',
 	method: 'save_core_settings',
-	params: ['channel', 'cdn_mode', 'cdn_custom']
+	params: ['cdn_mode', 'cdn_custom']
 });
 
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '7';
+var CSS_VERSION = '8';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -125,7 +124,6 @@ return view.extend({
 	coreSettingsPending: null,
 	statusSeq: 0,
 	coreTask: { status: 'idle', progress: 0, message: '' },
-	coreChannel: 'stable',
 	cdnMode: 'auto',
 	cdnCustom: '',
 	autostartPending: null,
@@ -286,10 +284,7 @@ return view.extend({
 
 		var displayTag = (release.tag || '').replace(/^v/, '');
 		els.latestValue.textContent = displayTag || '-';
-		var meta = [];
-		if (release.asset_name) meta.push(release.asset_name);
-		meta.push(release.prerelease ? _('Testing') : _('Stable'));
-		els.latestSub.textContent = meta.join(' · ');
+		els.latestSub.textContent = release.asset_name || '';
 		els.latestSub.title = els.latestSub.textContent;
 
 		if (!st.core_exists) {
@@ -307,7 +302,7 @@ return view.extend({
 			? (st.core_version || st.core_tag || _('Installed'))
 			: _('Not Installed');
 		els.currentSub.textContent = st.core_exists
-			? ((st.arch || '-') + ' · ' + (st.core_channel === 'prerelease' ? _('Testing') : _('Stable')))
+			? (st.arch || '-')
 			: _('Core binary not installed yet');
 		els.currentSub.title = els.currentSub.textContent;
 
@@ -322,13 +317,17 @@ return view.extend({
 		els.uninstallBtn.disabled = busy;
 
 		if (!this.coreSettingsPending) {
-			var useTesting = (st.core_channel || 'stable') === 'prerelease';
-			if (els.channelToggle.checked !== useTesting) els.channelToggle.checked = useTesting;
 			var useCdn = (st.cdn_mode || 'auto') !== 'off';
 			if (els.cdnToggle.checked !== useCdn) els.cdnToggle.checked = useCdn;
-			els.channelState.textContent = useTesting ? _('Testing') : _('Stable');
 			els.cdnState.textContent = useCdn ? _('CDN Acceleration') : _('Direct');
 		}
+
+		/* Boot start lives on this card now. autostartPending holds the value
+		 * while the RPC is in flight so the switch does not flick back. */
+		var autostartOn = this.autostartPending != null ? this.autostartPending : !!st.autostart;
+		if (els.autostartToggle.checked !== autostartOn) els.autostartToggle.checked = autostartOn;
+		els.autostartToggle.disabled = this.autostartPending != null;
+		els.autostartState.textContent = autostartOn ? _('Enabled') : _('Disabled');
 
 		this.renderLatestRelease(st);
 	},
@@ -369,7 +368,7 @@ return view.extend({
 		els.latestValue = E('div', { 'class': 'wrtbox-version' }, '—');
 		els.latestSub = E('div', { 'class': 'wrtbox-kv-sub' }, _('Not checked yet'));
 		els.badge = E('span', { 'class': 'wrtbox-pill', 'hidden': true });
-		els.channelState = E('span', { 'class': 'wrtbox-kv-note' }, _('Stable'));
+		els.autostartState = E('span', { 'class': 'wrtbox-kv-note' }, _('Disabled'));
 		els.cdnState = E('span', { 'class': 'wrtbox-kv-note' }, _('CDN Acceleration'));
 
 		/* Drawn under the version it acts on, in place of the build line, so the
@@ -397,14 +396,28 @@ return view.extend({
 			'click': function() { self.confirmUninstallCore(); }
 		}, _('Uninstall Core'));
 
-		els.channelToggle = E('input', {
-			'id': 'wrtbox-channel-toggle',
+		els.autostartToggle = E('input', {
+			'id': 'wrtbox-autostart-toggle',
 			'type': 'checkbox',
-			'checked': st.core_channel === 'prerelease' ? 'checked' : null,
+			'checked': st.autostart ? 'checked' : null,
 			'change': function(ev) {
 				var on = ev.target.checked;
-				self.coreEls.channelState.textContent = on ? _('Testing') : _('Stable');
-				self.saveCoreSettings({ channel: on ? 'prerelease' : 'stable' });
+				self.coreEls.autostartState.textContent = on ? _('Enabled') : _('Disabled');
+				self.autostartPending = on;
+				self.statusSeq++;
+				callSetAutostart(on ? '1' : '0').then(function(res) {
+					self.autostartPending = null;
+					if (!res || !res.ok) {
+						self.notify(_('Failed: %s').format((res && res.error) || 'unknown'), true);
+					}
+					self.refreshCoreCard();
+					self.refreshStatus();
+				}).catch(function(err) {
+					self.autostartPending = null;
+					self.notify(_('Failed: %s').format(err.message || String(err)), true);
+					self.refreshCoreCard();
+					self.refreshStatus();
+				});
 			}
 		});
 
@@ -442,7 +455,7 @@ return view.extend({
 			/* Switches first, versions last: the footer buttons act on the
 			 * versions, so the two rows they belong to sit right above them. */
 			E('div', { 'class': 'wrtbox-kv-list' }, [
-				makeToggleRow(_('Release Channel'), els.channelState, els.channelToggle, 'wrtbox-channel-toggle'),
+				makeToggleRow(_('Boot Start'), els.autostartState, els.autostartToggle, 'wrtbox-autostart-toggle'),
 				makeToggleRow(_('Download Acceleration'), els.cdnState, els.cdnToggle, 'wrtbox-cdn-toggle'),
 				makeRow(_('Current Version'), [els.currentValue, els.currentSub, els.activity]),
 				makeRow(_('Latest Version'), [els.latestValue, els.latestSub])
@@ -460,7 +473,6 @@ return view.extend({
 		this.coreCheckFailed = false;
 		this.refreshCoreCard();
 
-		var channel = this.coreChannel || 'stable';
 		var tries = 0;
 
 		var apply = function(res, err) {
@@ -484,7 +496,7 @@ return view.extend({
 		};
 
 		var poll = function() {
-			return callGetCoreCheck(channel).then(function(res) {
+			return callGetCoreCheck().then(function(res) {
 				if (res && res.pending) {
 					if (++tries > 120) throw new Error(_('Timed out'));
 					return new Promise(function(resolve) { setTimeout(resolve, 800); }).then(poll);
@@ -493,7 +505,7 @@ return view.extend({
 			});
 		};
 
-		callCheckCoreUpdate(channel, force ? '1' : '0').then(function(res) {
+		callCheckCoreUpdate(force ? '1' : '0').then(function(res) {
 			/* A warm cache answers immediately; otherwise poll the background job. */
 			if (res && res.ok && !res.pending && res.tag) return res;
 			return new Promise(function(resolve) { setTimeout(resolve, 600); }).then(poll);
@@ -506,33 +518,24 @@ return view.extend({
 
 	saveCoreSettings: function(patch) {
 		var self = this;
-		var channel = patch.channel || this.coreChannel;
 		var mode = patch.cdn_mode || this.cdnMode;
 
 		this.setCoreSettingsBusy(true);
 		this.statusSeq++;
 
-		callSaveCoreSettings(channel, mode, this.cdnCustom || '').then(function(res) {
+		callSaveCoreSettings(mode, this.cdnCustom || '').then(function(res) {
 			self.setCoreSettingsBusy(false);
 			if (!res || !res.ok) {
 				self.notify(_('Failed: %s').format((res && res.error) || 'unknown'), true);
 				self.refreshCoreCard();
 				return;
 			}
-			self.coreChannel = res.channel || channel;
 			self.cdnMode = res.cdn_mode || mode;
 			if (self.currentStatus) {
-				self.currentStatus.core_channel = self.coreChannel;
 				self.currentStatus.cdn_mode = self.cdnMode;
 			}
 			self.notify(_('Settings saved.'));
 			self.refreshCoreCard();
-			/* Channel switch invalidates the cached release; the user triggers
-			 * the next check manually with the check button. */
-			if (patch.channel) {
-				self.coreLatest = null;
-				self.coreCheckFailed = false;
-			}
 		}).catch(function(err) {
 			self.setCoreSettingsBusy(false);
 			self.notify(_('Failed: %s').format(err.message || String(err)), true);
@@ -543,7 +546,6 @@ return view.extend({
 	setCoreSettingsBusy: function(on) {
 		this.coreSettingsPending = on ? true : null;
 		if (!this.coreEls) return;
-		this.coreEls.channelToggle.disabled = !!on;
 		this.coreEls.cdnToggle.disabled = !!on;
 	},
 
@@ -600,7 +602,7 @@ return view.extend({
 		this.updateCoreProgress();
 
 		var tag = (this.coreLatest && this.coreLatest.tag) ? this.coreLatest.tag : '';
-		callInstallCore(this.coreChannel || 'stable', tag).then(function(res) {
+		callInstallCore(tag).then(function(res) {
 			if (!res || !res.ok) {
 				self.coreTask = { status: 'idle', progress: 0, message: '' };
 				self.updateCoreProgress();
@@ -764,31 +766,6 @@ return view.extend({
 		}, statusText);
 
 		var self = this;
-		var autostartOn = this.autostartPending != null ? this.autostartPending : !!st.autostart;
-		var autostartState = E('span', { 'class': 'wrtbox-kv-note' }, autostartOn ? _('Enabled') : _('Disabled'));
-		var autostartToggle = E('input', {
-			'id': 'wrtbox-autostart-toggle',
-			'type': 'checkbox',
-			'checked': autostartOn ? 'checked' : null,
-			'disabled': this.autostartPending != null ? '' : null,
-			'change': function(ev) {
-				var on = ev.target.checked;
-				autostartState.textContent = on ? _('Enabled') : _('Disabled');
-				self.autostartPending = on;
-				self.statusSeq++;
-				callSetAutostart(on ? '1' : '0').then(function(res) {
-					self.autostartPending = null;
-					if (!res || !res.ok) {
-						ui.addNotification(null, E('p', {}, _('Failed: %s').format((res && res.error) || 'unknown')), 'error');
-					}
-					return self.refreshStatus();
-				}).catch(function(err) {
-					self.autostartPending = null;
-					ui.addNotification(null, E('p', {}, _('Failed: %s').format(err.message || String(err))), 'error');
-					return self.refreshStatus();
-				});
-			}
-		});
 
 		var makeHead = function(title, extra) {
 			var head = E('div', { 'class': 'wrtbox-card-head' }, [E('h3', {}, title)]);
@@ -802,14 +779,6 @@ return view.extend({
 			return E('div', { 'class': 'wrtbox-kv' }, [
 				E('span', { 'class': 'wrtbox-kv-label' }, label),
 				E('div', { 'class': 'wrtbox-kv-value' }, value)
-			]);
-		};
-		/* Same row as the core card's switches: label on the left, current
-		 * state and the control at the right edge of the value column. */
-		var makeToggleRow = function(label, stateEl, input) {
-			return E('label', { 'class': 'wrtbox-kv wrtbox-kv-toggle', 'for': input.id }, [
-				E('span', { 'class': 'wrtbox-kv-label' }, label),
-				E('div', { 'class': 'wrtbox-kv-value wrtbox-kv-inline' }, [stateEl, input])
 			]);
 		};
 		/* Two short pairs share one row, so the service card keeps as many rows
@@ -858,7 +827,6 @@ return view.extend({
 		var serviceState = isBusy ? 'is-busy' : (isRunning ? 'is-running' : 'is-stopped');
 		var serviceCard = makeCard(makeHead(_('Overview'), statusBadge), [
 			E('div', { 'class': 'wrtbox-kv-list' }, [
-				makeToggleRow(_('Boot Start'), autostartState, autostartToggle),
 				makeRow(_('Profile'), st.active_profile_name || _('None')),
 				makeSplitRow(_('Runtime Mode'), modeEl,
 					_('Panel Port'), portParts.length ? portParts.join(' · ') : '-'),
@@ -898,8 +866,8 @@ return view.extend({
 		var seq = this.statusSeq;
 		return callGetStatus().then(function(st) {
 			/* Drop responses that were already in flight when a setting was
-			 * saved; they carry the pre-change channel and would flip the
-			 * toggle back to its old state. */
+			 * saved; they carry the pre-change value and would flip the
+			 * switch back to its old state. */
 			if (seq !== self.statusSeq) return;
 			st = st || {};
 			var reachedState = self.serviceAction === 'stop' ? !st.running : !!st.running;
@@ -921,17 +889,17 @@ return view.extend({
 		this.serviceBtns = {
 			start: E('button', {
 				'type': 'button',
-				'class': 'cbi-button cbi-button-positive wrtbox-btn-start',
+				'class': 'cbi-button wrtbox-btn-start',
 				'click': function() { self.handleServiceAction('start'); }
 			}, _('Start')),
 			stop: E('button', {
 				'type': 'button',
-				'class': 'cbi-button cbi-button-negative wrtbox-btn-stop',
+				'class': 'cbi-button wrtbox-btn-stop',
 				'click': function() { self.handleServiceAction('stop'); }
 			}, _('Stop')),
 			restart: E('button', {
 				'type': 'button',
-				'class': 'cbi-button cbi-button-apply wrtbox-btn-restart',
+				'class': 'cbi-button wrtbox-btn-restart',
 				'click': function() { self.handleServiceAction('restart'); }
 			}, _('Restart'))
 		};
@@ -954,7 +922,6 @@ return view.extend({
 			}
 		}, _('Open Panel'));
 
-		this.coreChannel = st.core_channel || 'stable';
 		this.cdnMode = st.cdn_mode || 'auto';
 		this.cdnCustom = st.cdn_custom || '';
 		this.coreTask = (task && task.status && task.status !== 'idle')

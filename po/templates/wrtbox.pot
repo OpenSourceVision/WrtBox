@@ -303,9 +303,6 @@ msgstr ""
 msgid "Reinstall"
 msgstr ""
 
-msgid "Release Channel"
-msgstr ""
-
 msgid "Restart"
 msgstr ""
 
@@ -363,9 +360,6 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
-msgid "Stable"
-msgstr ""
-
 msgid "Start"
 msgstr ""
 
@@ -397,12 +391,6 @@ msgid "Subscription URL must start with http:// or https://"
 msgstr ""
 
 msgid "Subscriptions"
-msgstr ""
-
-msgid "Testing"
-msgstr ""
-
-msgid "Testing..."
 msgstr ""
 
 msgid "The core binary will be deleted and the service stopped immediately. Proxied traffic drops until the core is installed again."

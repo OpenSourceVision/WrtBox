@@ -23,6 +23,10 @@ if [ -n "$old_tag" ]; then
 	uci -q delete wrtbox.main.core_version
 fi
 
+# Release channels are gone: only stable releases are installed now, so a
+# leftover "prerelease" value would have no effect and is removed.
+uci -q delete wrtbox.main.core_channel
+
 # A custom CDN prefix from the previous UI becomes an optional extra source.
 old_cdn="$(uci -q get wrtbox.main.cdn_url)"
 if [ -n "$old_cdn" ]; then

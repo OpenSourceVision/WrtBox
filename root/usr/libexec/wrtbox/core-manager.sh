@@ -21,7 +21,7 @@ TASK_LOCK="/tmp/wrtbox_core_update.lock"
 TASK_LOG="/tmp/log/wrtbox-tasks.log"
 SOURCE_CACHE="/tmp/wrtbox_sources"
 SOURCE_TTL=3600
-RELEASE_CACHE_PREFIX="/tmp/wrtbox_release_"
+RELEASE_CACHE="/tmp/wrtbox_release.json"
 RELEASE_TTL=600
 
 log_task() {
@@ -246,37 +246,33 @@ restore_backup_core() {
 	return 0
 }
 
-# Emit a resolved release as JSON: source tag channel arch asset_name url
+# Emit a resolved release as JSON: source tag arch asset_name url
 print_release_json() {
 	ucode -e '
 		let tag = ARGV[0];
-		let channel = ARGV[1];
-		let arch = ARGV[2];
-		let asset_name = ARGV[3];
-		let download_url = ARGV[4];
-		let source = ARGV[5];
+		let arch = ARGV[1];
+		let asset_name = ARGV[2];
+		let download_url = ARGV[3];
+		let source = ARGV[4];
 		printf("%J\n", {
 			ok: true,
 			source: source,
-			channel: channel,
 			tag: tag,
-			prerelease: match(tag, /-(alpha|beta|rc|dev|test)/i) != null,
 			published_at: "",
 			arch: arch,
 			asset_name: asset_name,
 			size: 0,
 			download_url: download_url
 		});
-	' "$2" "$3" "$4" "$5" "$6" "$1"
+	' "$2" "$3" "$4" "$5" "$1"
 }
 
 fetch_via_atom() {
-	local channel="$1"
-	local target_tag="$2"
-	local arch="$3"
-	local prefix="$4"
-	local atom_tmp="$5"
-	local assets_tmp="$6"
+	local target_tag="$1"
+	local arch="$2"
+	local prefix="$3"
+	local atom_tmp="$4"
+	local assets_tmp="$5"
 	local atom_url exp_raw exp_url resolved_tag
 
 	atom_url="$(prefix_url "$prefix" "$ATOM_URL")"
@@ -292,8 +288,7 @@ fetch_via_atom() {
 	resolved_tag="$(ucode -e '
 		let fs = require("fs");
 		let xml = fs.readfile(ARGV[0]) || "";
-		let channel = ARGV[1];
-		let target = ARGV[2];
+		let target = ARGV[1];
 		let entries = [];
 		let chunks = split(xml, "<entry>");
 
@@ -330,14 +325,10 @@ fetch_via_atom() {
 			exit(1);
 		}
 
-		if (channel == "stable") {
-			for (let it in entries)
-				if (!it.pre) { print(it.tag); exit(0); }
-			exit(1);
-		}
-
-		print(entries[0].tag);
-	' "$atom_tmp" "$channel" "$target_tag")"
+		for (let it in entries)
+			if (!it.pre) { print(it.tag); exit(0); }
+		exit(1);
+	' "$atom_tmp" "$target_tag")"
 
 	[ -n "$resolved_tag" ] || return 1
 
@@ -351,8 +342,7 @@ fetch_via_atom() {
 			let html = fs.readfile(ARGV[0]) || "";
 			let tag = ARGV[1];
 			let arch = ARGV[2];
-			let channel = ARGV[3];
-			let repo = ARGV[4];
+			let repo = ARGV[3];
 
 			let chunks = split(html, "/releases/download/");
 			let names = [];
@@ -416,16 +406,14 @@ fetch_via_atom() {
 			printf("%J\n", {
 				ok: true,
 				source: "atom",
-				channel: channel,
 				tag: tag,
-				prerelease: match(tag, /-(alpha|beta|rc|dev|test)/i) != null,
 				published_at: "",
 				arch: arch,
 				asset_name: best,
 				size: 0,
 				download_url: "https://github.com/" + repo + "/releases/download/" + tag + "/" + best
 			});
-		' "$assets_tmp" "$resolved_tag" "$arch" "$channel" "$REPO" && return 0
+		' "$assets_tmp" "$resolved_tag" "$arch" "$REPO" && return 0
 	fi
 
 	# Deterministic asset names when the mirror blocks expanded_assets.
@@ -452,7 +440,7 @@ fetch_via_atom() {
 		probe_dl="$(prefix_url "$prefix" "$raw_dl")"
 		if curl -fsIL --connect-timeout 4 --max-time 6 -H "User-Agent: luci-app-wrtbox" "$probe_dl" >/dev/null 2>&1 || \
 		   curl -fsSL -r 0-0 -o /dev/null --connect-timeout 4 --max-time 6 -H "User-Agent: luci-app-wrtbox" "$probe_dl" >/dev/null 2>&1; then
-			print_release_json "atom-probe" "$resolved_tag" "$channel" "$arch" "$cand" "$raw_dl"
+			print_release_json "atom-probe" "$resolved_tag" "$arch" "$cand" "$raw_dl"
 			return 0
 		fi
 	done
@@ -462,14 +450,14 @@ fetch_via_atom() {
 	cand="$(printf '%s\n' $cands | head -n 1)"
 	raw_dl="https://github.com/${REPO}/releases/download/${resolved_tag}/${cand}"
 	log_task "atom: asset probe failed, trying ${cand} anyway"
-	print_release_json "atom-guess" "$resolved_tag" "$channel" "$arch" "$cand" "$raw_dl"
+	print_release_json "atom-guess" "$resolved_tag" "$arch" "$cand" "$raw_dl"
 	return 0
 }
 
-# Resolve channel (or explicit tag) to a release and asset. Prints JSON.
+# Resolve the newest stable release (or an explicit tag) to a release and
+# asset. Prints JSON.
 fetch_release_info() {
-	local channel="$1"
-	local target_tag="$2"
+	local target_tag="$1"
 	local arch api_tmp atom_tmp assets_tmp prefix url rc tr_first
 	arch="$(detect_arch)"
 	api_tmp="/tmp/wrtbox_api_$$.json"
@@ -485,9 +473,9 @@ fetch_release_info() {
 	# The atom feed is reachable through the mirrors while api.github.com is
 	# commonly blocked, so the feed is tried first.
 	for prefix in $(top_sources); do
-		if fetch_via_atom "$channel" "$target_tag" "$arch" "$prefix" "$atom_tmp" "$assets_tmp"; then
+		if fetch_via_atom "$target_tag" "$arch" "$prefix" "$atom_tmp" "$assets_tmp"; then
 			rc=0
-			log_task "release metadata resolved via ${prefix} (tag ${channel})"
+			log_task "release metadata resolved via ${prefix} (tag ${target_tag:-latest})"
 			break
 		fi
 	done
@@ -504,9 +492,8 @@ fetch_release_info() {
 		ucode -e '
 			let fs = require("fs");
 			let raw = fs.readfile(ARGV[0]) || "[]";
-			let channel = ARGV[1];
-			let target_tag = ARGV[2];
-			let arch = ARGV[3];
+			let target_tag = ARGV[1];
+			let arch = ARGV[2];
 
 			let releases;
 			try {
@@ -523,19 +510,14 @@ fetch_release_info() {
 					if (r.tag_name == target_tag) { chosen = r; break; }
 					continue;
 				}
-				let is_pre = r.prerelease || (match(r.tag_name, /-(alpha|beta|rc|dev|test)/i) != null);
-				if (channel == "stable" && !is_pre) {
-					chosen = r;
-					break;
-				}
-				if (channel == "prerelease") {
-					if (is_pre || !chosen) chosen = r;
-					if (is_pre) break;
-				}
+				if (r.prerelease || match(r.tag_name, /-(alpha|beta|rc|dev|test)/i) != null)
+					continue;
+				chosen = r;
+				break;
 			}
 
 			if (!chosen) {
-				printf("%J\n", { ok: false, error: "No release found for channel: " + channel });
+				printf("%J\n", { ok: false, error: "No stable release found" });
 				exit(1);
 			}
 
@@ -589,16 +571,14 @@ fetch_release_info() {
 			printf("%J\n", {
 				ok: true,
 				source: "github-api",
-				channel: channel,
 				tag: chosen.tag_name,
-				prerelease: !!(chosen.prerelease || match(chosen.tag_name, /-(alpha|beta|rc|dev|test)/i)),
 				published_at: chosen.published_at || "",
 				arch: arch,
 				asset_name: best.name,
 				size: best.size || 0,
 				download_url: best.browser_download_url
 			});
-		' "$api_tmp" "$channel" "$target_tag" "$arch"
+		' "$api_tmp" "$target_tag" "$arch"
 		rc=$?
 		[ "$rc" -eq 0 ] && break
 	done
@@ -606,7 +586,7 @@ fetch_release_info() {
 	rm -f "$api_tmp" "$atom_tmp" "$assets_tmp"
 
 	if [ "$rc" -ne 0 ]; then
-		log_task "release metadata: every source failed (channel ${channel})"
+		log_task "release metadata: every source failed (tag ${target_tag:-latest})"
 		ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata. Check network connectivity." });'
 		return 1
 	fi
@@ -712,8 +692,7 @@ fail_task() {
 }
 
 install_core() {
-	local channel="${1:-$(get_uci core_channel stable)}"
-	local req_tag="$2"
+	local req_tag="$1"
 	local info tag asset_name raw_url source_url new_bin old_tag work_dir archive_file
 	local asset_size tmp_kb target_kb was_running config_ok archive_kb avail_kb need_kb
 
@@ -728,10 +707,10 @@ install_core() {
 	echo "$$" > "$TASK_LOCK"
 	trap 'rm -f "$TASK_LOCK"' EXIT
 
-	set_task_state "running" 8 "Resolving release (${channel})..."
-	log_task "Starting core install/update (channel=${channel}, tag=${req_tag:-latest})"
+	set_task_state "running" 8 "Resolving release..."
+	log_task "Starting core install/update (tag=${req_tag:-latest})"
 
-	info="$(fetch_release_info "$channel" "$req_tag")"
+	info="$(fetch_release_info "$req_tag")"
 	if [ $? -ne 0 ]; then
 		local msg
 		msg="$(json_get "$info" error)"
@@ -908,17 +887,15 @@ uninstall_core() {
 	return 0
 }
 
-# Resolve the release for the check button. The result is cached per channel so
+# Resolve the release for the check button. The result is cached so
 # opening the overview page does not trigger a synchronous network round trip,
 # which would block the whole rpcd event loop for every other RPC.
 cmd_check() {
-	local channel="$1"
-	local tag="$2"
-	local force="$3"
+	local tag="$1"
+	local force="$2"
 	local cache ts now out
 
-	[ -n "$channel" ] || channel="$(get_uci core_channel stable)"
-	cache="${RELEASE_CACHE_PREFIX}${channel}.json"
+	cache="$RELEASE_CACHE"
 
 	if [ -z "$tag" ] && [ "$force" != "1" ] && [ -s "$cache" ]; then
 		ts="$(sed -n '1p' "$cache" 2>/dev/null)"
@@ -932,13 +909,16 @@ cmd_check() {
 		fi
 	fi
 
-	out="$(fetch_release_info "$channel" "$tag")"
+	out="$(fetch_release_info "$tag")"
 	printf '%s\n' "$out"
 
-	# Do not cache explicit tags and failures.
+	# Do not cache explicit tags and failures. ucode's %J prints the object
+	# with a space after each colon, so the success marker has to match that
+	# form as well; matching only the compact spelling silently disabled the
+	# cache and every check hit the network again.
 	if [ -z "$tag" ]; then
 		case "$out" in
-			*'"ok":true'*)
+			*'"ok":true'*|*'"ok": true'*)
 				{
 					date +%s
 					printf '%s\n' "$out"
@@ -998,7 +978,7 @@ diag() {
 	fi
 
 	printf '\nrelease resolution (stable):\n'
-	fetch_release_info stable '' | sed 's/^/  /' || true
+	fetch_release_info '' | sed 's/^/  /' || true
 	printf '\n'
 }
 
@@ -1010,10 +990,10 @@ case "$1" in
 		get_current_version
 		;;
 	check)
-		cmd_check "${2:-}" "${3:-}" "${4:-}"
+		cmd_check "${2:-}" "${3:-}"
 		;;
 	install)
-		install_core "$2" "$3"
+		install_core "$2"
 		;;
 	uninstall)
 		uninstall_core
@@ -1025,7 +1005,7 @@ case "$1" in
 		diag
 		;;
 	*)
-		echo "Usage: $0 {arch|version|check [channel] [tag] [force]|install [channel] [tag]|uninstall|test_cdn|diag}" >&2
+		echo "Usage: $0 {arch|version|check [tag] [force]|install [tag]|uninstall|test_cdn|diag}" >&2
 		exit 1
 		;;
 esac

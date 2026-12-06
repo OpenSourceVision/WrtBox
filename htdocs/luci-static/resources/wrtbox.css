@@ -435,15 +435,17 @@
 	color: #fff !important;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-start {
-	border-color: #2f9e5f !important;
-	background: #2f9e5f !important;
+/* Doubling the class raises specificity above the theme's own pinned
+ * cbi-button rules without depending on any of their modifiers. */
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-start.wrtbox-btn-start {
+	border-color: #1f9d55 !important;
+	background: #1f9d55 !important;
 	color: #fff !important;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-start:hover {
-	border-color: #288a51 !important;
-	background: #288a51 !important;
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-start.wrtbox-btn-start:hover {
+	border-color: #1a8447 !important;
+	background: #1a8447 !important;
 	color: #fff !important;
 }
 
@@ -459,15 +461,21 @@
 	color: #fff !important;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(.wrtbox-btn-restart, .wrtbox-btn-caution) {
-	border-color: #dfa23f !important;
-	background: #dfa23f !important;
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-restart.wrtbox-btn-restart {
+	border-color: #e8b016 !important;
+	background: #e8b016 !important;
 	color: #241a05 !important;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(.wrtbox-btn-restart, .wrtbox-btn-caution):hover {
-	border-color: #cf9130 !important;
-	background: #cf9130 !important;
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-restart.wrtbox-btn-restart:hover {
+	border-color: #d29d0d !important;
+	background: #d29d0d !important;
+	color: #241a05 !important;
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) .wrtbox-btn-caution {
+	border-color: #dfa23f !important;
+	background: #dfa23f !important;
 	color: #241a05 !important;
 }
 

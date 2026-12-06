@@ -108,15 +108,6 @@ msgstr "内存"
 msgid "External"
 msgstr "外置存储"
 
-msgid "Release Channel"
-msgstr "更新通道"
-
-msgid "Stable"
-msgstr "正式版"
-
-msgid "Testing"
-msgstr "测试版"
-
 msgid "CDN Acceleration"
 msgstr "CDN 加速"
 
@@ -161,9 +152,6 @@ msgstr "另一个内核操作正在进行中。"
 
 msgid "Core uninstalled."
 msgstr "内核已卸载。"
-
-msgid "Testing..."
-msgstr "测试中..."
 
 msgid "OK (HTTP %d, %d ms)"
 msgstr "正常 (HTTP %d, %d ms)"
