@@ -522,3 +522,22 @@ msgstr "检查失败"
 
 msgid "Install failed"
 msgstr "安装失败"
+
+
+msgid "Uptime"
+msgstr "运行时长"
+
+msgid "Memory"
+msgstr "内存占用"
+
+msgid "%d s"
+msgstr "%d 秒"
+
+msgid "%d min"
+msgstr "%d 分钟"
+
+msgid "%d h %d min"
+msgstr "%d 小时 %d 分"
+
+msgid "%d d %d h"
+msgstr "%d 天 %d 小时"

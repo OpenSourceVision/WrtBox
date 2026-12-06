@@ -1030,6 +1030,30 @@ return view.extend({
 				listenerRows.push(makeRow(listenerLabel(leftIb), listenerValue(leftIb)));
 		}
 
+		/* Uptime and memory describe the same process, so they share one row.
+		 * Both come from /proc on every poll, which is what makes a restart show
+		 * up as the uptime dropping back to seconds. Only two units are printed:
+		 * a router is up for days, and "3 d 4 h" is all anyone reads out of it. */
+		var formatUptime = function(secs) {
+			secs = Math.max(0, Math.round(secs || 0));
+			if (secs < 60) return _('%d s').format(secs);
+			var mins = Math.floor(secs / 60);
+			if (mins < 60) return _('%d min').format(mins);
+			var hours = Math.floor(mins / 60);
+			if (hours < 24) return _('%d h %d min').format(hours, mins % 60);
+			return _('%d d %d h').format(Math.floor(hours / 24), hours % 24);
+		};
+		var formatMemory = function(kb) {
+			kb = Math.max(0, Math.round(kb || 0));
+			return kb < 1024 ? kb + ' KB' : Math.round(kb / 1024) + ' MB';
+		};
+
+		var runtime = st.runtime || null;
+		var runtimeRow = (isRunning && runtime && runtime.uptime > 0)
+			? makeSplitRow(_('Uptime'), formatUptime(runtime.uptime),
+				_('Memory'), formatMemory(runtime.rss))
+			: makeSplitRow(_('Uptime'), '-', _('Memory'), '-');
+
 		/* The configuration rows and the service controls belong together: the
 		 * rows are what the buttons act on, so they share one card instead of
 		 * two half-empty ones. */
@@ -1039,7 +1063,7 @@ return view.extend({
 				makeRow(_('Profile'), st.active_profile_name || _('None')),
 				makeSplitRow(_('Runtime Mode'), modeEl,
 					_('Panel Port'), portParts.length ? portParts.join(' · ') : '-')
-			].concat(listenerRows)),
+			].concat(listenerRows, [runtimeRow])),
 			E('div', { 'class': 'wrtbox-card-foot is-actions-only' }, [
 				E('div', { 'class': 'wrtbox-actions' }, [
 					this.serviceBtns.start,

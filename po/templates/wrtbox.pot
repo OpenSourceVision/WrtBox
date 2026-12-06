@@ -2,6 +2,18 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "%d d %d h"
+msgstr ""
+
+msgid "%d h %d min"
+msgstr ""
+
+msgid "%d min"
+msgstr ""
+
+msgid "%d s"
+msgstr ""
+
 msgid "%s Port"
 msgstr ""
 
@@ -223,6 +235,9 @@ msgid "Log Viewer"
 msgstr ""
 
 msgid "Logs"
+msgstr ""
+
+msgid "Memory"
 msgstr ""
 
 msgid "Name"
@@ -507,6 +522,9 @@ msgstr ""
 msgid "Upload JSON"
 msgstr ""
 
+msgid "Uptime"
+msgstr ""
+
 msgid "User-Agent"
 msgstr ""
 
@@ -522,3 +540,4 @@ msgstr ""
 
 msgid "clash_api is not configured in the active profile"
 msgstr ""
+

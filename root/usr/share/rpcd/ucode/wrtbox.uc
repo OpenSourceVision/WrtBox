@@ -305,11 +305,55 @@ function cachedSummary(path, tag) {
 
 /* ---------- shared helpers ---------- */
 
-function serviceRunning() {
+function serviceInstance() {
 	let svc = ubus.call('service', 'list', { name: 'wrtbox' });
+	let inst = svc && svc.wrtbox && svc.wrtbox.instances && svc.wrtbox.instances.wrtbox;
 
-	return !!(svc && svc.wrtbox && svc.wrtbox.instances && svc.wrtbox.instances.wrtbox
-		&& svc.wrtbox.instances.wrtbox.running);
+	return (inst && inst.running && inst.pid) ? inst : null;
+}
+
+/* Clock ticks are reported in USER_HZ, which is 100 on every OpenWrt target. */
+const PROC_HZ = 100;
+
+/* How long the core has been up and how much memory it holds. procd knows the
+ * pid but not the start time, so uptime is the process start ticks against the
+ * boot clock. Both numbers come from /proc and cost two small reads, which is
+ * all this can afford on a 10s status poll. */
+function runtimeOf(pid) {
+	pid = int(pid || 0);
+	if (pid <= 0) return null;
+
+	let stat = fs.readfile(sprintf('/proc/%d/stat', pid));
+	if (!stat) return null;
+
+	/* The command name sits in parentheses and may contain spaces, so the
+	 * field list is counted from the last ')': the next field is #3 (state),
+	 * which puts starttime (#22) at index 19. */
+	let cutoff = rindex(stat, ')');
+	if (cutoff <= 0) return null;
+
+	let fields = split(trim(substr(stat, cutoff + 1)), ' ');
+	let startTicks = int(fields[19] || 0);
+
+	let bootSecs = 0;
+	let boot = fs.readfile('/proc/uptime');
+	if (boot) {
+		let m = match(boot, /^([0-9]+)/);
+		if (m) bootSecs = int(m[1]);
+	}
+
+	let uptime = 0;
+	if (bootSecs > 0 && startTicks > 0) uptime = bootSecs - int(startTicks / PROC_HZ);
+	if (uptime < 0) uptime = 0;
+
+	let rss = 0;
+	let status = fs.readfile(sprintf('/proc/%d/status', pid));
+	if (status) {
+		let m = match(status, /VmRSS:[ \t]*([0-9]+)/);
+		if (m) rss = int(m[1]);
+	}
+
+	return { uptime: uptime, rss: rss };
 }
 
 function activeSummaryOf(cursor) {
@@ -389,7 +433,8 @@ return {
 
 				let arch = cachedArch();
 
-				let running = serviceRunning();
+				let inst = serviceInstance();
+				let running = inst != null;
 
 				let activeId = getMainOpt(cursor, 'active_profile', '');
 				let activeName = activeId != '' ? (cursor.get('wrtbox', activeId, 'name') || activeId) : '';
@@ -408,6 +453,9 @@ return {
 					active_profile: activeId,
 					active_profile_name: activeName,
 					active_summary: activeSummary,
+					/* Nothing runs, nothing to measure: the UI shows a dash
+					 * rather than the last numbers the process left behind. */
+					runtime: inst ? runtimeOf(inst.pid) : null,
 					config_available: hasConfigSource(cursor)
 				};
 			}
