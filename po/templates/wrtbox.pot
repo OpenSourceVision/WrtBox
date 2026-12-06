@@ -2,18 +2,6 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "%d d %d h"
-msgstr ""
-
-msgid "%d h %d min"
-msgstr ""
-
-msgid "%d min"
-msgstr ""
-
-msgid "%d s"
-msgstr ""
-
 msgid "%s Port"
 msgstr ""
 

@@ -1036,16 +1036,16 @@ return view.extend({
 
 		/* Uptime and memory describe the same process, so they share one row.
 		 * Both come from /proc on every poll, which is what makes a restart show
-		 * up as the uptime dropping back to seconds. Only two units are printed:
-		 * a router is up for days, and "3 d 4 h" is all anyone reads out of it. */
+		 * up as the uptime dropping back to seconds. A clock reads faster than
+		 * prose and always keeps the seconds: "3 h 12 min" leaves out the part
+		 * that proves the row is alive. Hours keep counting past 24 rather than
+		 * adding a day unit - this value cell is 80 px wide on the split row,
+		 * and "12 天 23:59:59" wraps to a second line, which would break the row
+		 * height the whole list is aligned to. */
 		var formatUptime = function(secs) {
 			secs = Math.max(0, Math.round(secs || 0));
-			if (secs < 60) return _('%d s').format(secs);
-			var mins = Math.floor(secs / 60);
-			if (mins < 60) return _('%d min').format(mins);
-			var hours = Math.floor(mins / 60);
-			if (hours < 24) return _('%d h %d min').format(hours, mins % 60);
-			return _('%d d %d h').format(Math.floor(hours / 24), hours % 24);
+			var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+			return pad(Math.floor(secs / 3600)) + ':' + pad(Math.floor(secs % 3600 / 60)) + ':' + pad(secs % 60);
 		};
 		var formatMemory = function(kb) {
 			kb = Math.max(0, Math.round(kb || 0));
