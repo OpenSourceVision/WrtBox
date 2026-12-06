@@ -359,7 +359,7 @@
 	white-space: nowrap;
 }
 
-/* A tint of the state colour itself: green pill running, grey pill stopped,
+/* A tint of the state colour itself: green pill running, red pill stopped,
  * blue pill while switching. */
 @supports (color: color-mix(in srgb, red 50%, blue)) {
 	.wrtbox-status-badge {
@@ -383,8 +383,10 @@
 	color: color-mix(in srgb, var(--wrtbox-success) 82%, currentColor);
 }
 
+/* Stopped is a fault state, not a neutral one: proxying is down and traffic is
+ * leaking or dead. Red reads at a glance from across the page. */
 .wrtbox-status-stopped {
-	color: var(--wrtbox-muted);
+	color: var(--wrtbox-danger);
 }
 
 .wrtbox-status-busy {
@@ -435,7 +437,8 @@
 }
 
 .wrtbox-card-service.is-stopped {
-	background-image: linear-gradient(180deg, rgba(127, 127, 127, 0.04), rgba(127, 127, 127, 0) 34%);
+	border-color: rgba(226, 106, 106, 0.26);
+	background-image: linear-gradient(180deg, rgba(226, 106, 106, 0.05), rgba(226, 106, 106, 0) 34%);
 }
 
 .wrtbox-checkbox {

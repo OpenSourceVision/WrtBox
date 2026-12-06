@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '9';
+var CSS_VERSION = '10';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;

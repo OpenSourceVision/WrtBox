@@ -7,7 +7,7 @@ var callGetLogs = rpc.declare({ object: 'luci.wrtbox', method: 'get_logs', param
 var callClearLogs = rpc.declare({ object: 'luci.wrtbox', method: 'clear_logs', params: ['type'] });
 
 /* Keep in step with CSS_VERSION in overview.js and profiles.js. */
-var CSS_VERSION = '9';
+var CSS_VERSION = '10';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
