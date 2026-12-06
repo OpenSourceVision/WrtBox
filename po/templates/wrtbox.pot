@@ -2,6 +2,9 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "%s Port"
+msgstr ""
+
 msgid "A profile named \"%s\" already exists with a different type. Please choose another name."
 msgstr ""
 
@@ -66,6 +69,9 @@ msgstr ""
 msgid "Check"
 msgstr ""
 
+msgid "Check failed"
+msgstr ""
+
 msgid "Check failed: %s"
 msgstr ""
 
@@ -112,6 +118,9 @@ msgid "Current Version"
 msgstr ""
 
 msgid "Current: %s (%s)"
+msgstr ""
+
+msgid "DNS Port"
 msgstr ""
 
 msgid "Daily Update Time"
@@ -168,16 +177,22 @@ msgstr ""
 msgid "Free: %s"
 msgstr ""
 
-msgid "Inactive"
+msgid "HTTP Port"
 msgstr ""
 
-msgid "Inbounds"
+msgid "Inactive"
 msgstr ""
 
 msgid "Independent installation path for sing-box. Does not overwrite /usr/bin/sing-box."
 msgstr ""
 
+msgid "Install %s"
+msgstr ""
+
 msgid "Install Core"
+msgstr ""
+
+msgid "Install failed"
 msgstr ""
 
 msgid "Installed"
@@ -291,6 +306,12 @@ msgstr ""
 msgid "Profile \"%s\" overwritten."
 msgstr ""
 
+msgid "Proxied traffic drops for a few seconds while the service restarts"
+msgstr ""
+
+msgid "Proxy Port"
+msgstr ""
+
 msgid "RAM"
 msgstr ""
 
@@ -301,6 +322,21 @@ msgid "Refresh"
 msgstr ""
 
 msgid "Reinstall"
+msgstr ""
+
+msgid "Reinstall Core?"
+msgstr ""
+
+msgid "Reinstalling..."
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Replace Core?"
+msgstr ""
+
+msgid "Replacing..."
 msgstr ""
 
 msgid "Restart"
@@ -319,6 +355,9 @@ msgid "Runs every day at the router local time."
 msgstr ""
 
 msgid "Runtime Mode"
+msgstr ""
+
+msgid "SOCKS Port"
 msgstr ""
 
 msgid "Save"
@@ -393,7 +432,19 @@ msgstr ""
 msgid "Subscriptions"
 msgstr ""
 
+msgid "The active configuration does not enable a dashboard"
+msgstr ""
+
 msgid "The core binary will be deleted and the service stopped immediately. Proxied traffic drops until the core is installed again."
+msgstr ""
+
+msgid "The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build."
+msgstr ""
+
+msgid "The previous core is restored automatically if the new one fails to start"
+msgstr ""
+
+msgid "The same core version is downloaded again and swapped in place. The service stops while the binary is replaced and starts again afterwards."
 msgstr ""
 
 msgid "The service action failed. Check the system log."
@@ -409,6 +460,9 @@ msgid "This schedule cannot be shown as a time. Choose a daily time before enabl
 msgstr ""
 
 msgid "This schedule is not daily; saving will change it to daily."
+msgstr ""
+
+msgid "Timed out"
 msgstr ""
 
 msgid "Type"
@@ -456,50 +510,15 @@ msgstr ""
 msgid "User-Agent"
 msgstr ""
 
-msgid "WrtBox"
+msgid "Version to install: %s"
 msgstr ""
 
-msgid "clash_api is not configured in the active profile"
-msgstr ""
-
-msgid "Proxied traffic drops for a few seconds while the service restarts"
-msgstr ""
-
-msgid "Reinstall Core?"
-msgstr ""
-
-msgid "Reinstalling..."
-msgstr ""
-
-msgid "The active configuration does not enable a dashboard"
-msgstr ""
-
-msgid "The previous core is restored automatically if the new one fails to start"
-msgstr ""
-
-msgid "The same core version is downloaded again and swapped in place. The service stops while the binary is replaced and starts again afterwards."
-msgstr ""
-
-msgid "Timed out"
-msgstr ""
 
 msgid "Version to reinstall: %s"
 msgstr ""
 
-msgid "Install %s"
+msgid "WrtBox"
 msgstr ""
 
-msgid "Replace"
-msgstr ""
-
-msgid "Replace Core?"
-msgstr ""
-
-msgid "Replacing..."
-msgstr ""
-
-msgid "The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build."
-msgstr ""
-
-msgid "Version to install: %s"
+msgid "clash_api is not configured in the active profile"
 msgstr ""

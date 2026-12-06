@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '11';
+var CSS_VERSION = '14';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -957,15 +957,6 @@ return view.extend({
 				E('div', { 'class': 'wrtbox-kv-value' }, valueB)
 			]);
 		};
-		var modeChips = E('div', { 'class': 'wrtbox-chips' });
-		if (modes.length) {
-			modes.forEach(function(mode) {
-				modeChips.appendChild(E('span', { 'class': 'wrtbox-chip is-mono' }, mode));
-			});
-		} else {
-			modeChips.appendChild(E('span', {}, _('None')));
-		}
-
 		/* sum.mode comes from the backend; the fallback keeps working with a
 		 * summary cached by an older build, where only the raw inbound list
 		 * exists. */
@@ -987,6 +978,58 @@ return view.extend({
 		if (sum.api_port) portParts.push('API ' + sum.api_port);
 		if (sum.clash_port) portParts.push('Clash ' + sum.clash_port);
 
+		/* The inbounds that listen on a port are what a client connects to, so
+		 * each is its own entry, labelled by what it serves rather than by how
+		 * sing-box spells it: the mixed inbound is the proxy port, the direct
+		 * one is the DNS listener dnsmasq forwards to. The interception
+		 * inbounds stay out - the runtime mode row already names them. */
+		var listeners = (sum.listeners && sum.listeners.length) ? sum.listeners : [];
+		var listenerLabels = {
+			mixed: _('Proxy Port'),
+			direct: _('DNS Port'),
+			socks: _('SOCKS Port'),
+			http: _('HTTP Port')
+		};
+		/* The proxy port is the one people copy into a client, so it leads; the
+		 * DNS listener is plumbing and comes last. Config order is otherwise
+		 * kept. */
+		var listenerRank = { mixed: 0, socks: 1, http: 2 };
+		listeners = listeners.slice().sort(function(a, b) {
+			var ra = listenerRank[a.type] != null ? listenerRank[a.type] : (a.type === 'direct' ? 3 : 2.5);
+			var rb = listenerRank[b.type] != null ? listenerRank[b.type] : (b.type === 'direct' ? 3 : 2.5);
+			return ra - rb;
+		});
+		var listenerLabel = function(ib) {
+			return listenerLabels[ib.type] || _('%s Port').format(String(ib.type || '').toUpperCase());
+		};
+		/* The caption says what the port speaks, not what sing-box calls the
+		 * inbound: "mixed" means nothing to someone copying the port into a
+		 * client, while "HTTP / SOCKS" is exactly the choice it offers. The
+		 * sing-box name stays in the tooltip for anyone comparing with the
+		 * configuration. */
+		var listenerTools = {
+			mixed: 'HTTP / SOCKS',
+			socks: 'SOCKS5',
+			http: 'HTTP',
+			direct: 'DNS'
+		};
+		var listenerValue = function(ib) {
+			var note = listenerTools[ib.type] || ib.type || '';
+			if (ib.network) note += (note ? ' · ' : '') + String(ib.network).toUpperCase();
+			if (!note) return String(ib.port);
+			return [String(ib.port), E('div', { 'class': 'wrtbox-kv-sub', 'title': ib.type || '' }, note)];
+		};
+
+		var listenerRows = [];
+		for (var li = 0; li < listeners.length; li += 2) {
+			var leftIb = listeners[li], rightIb = listeners[li + 1];
+			if (rightIb)
+				listenerRows.push(makeSplitRow(listenerLabel(leftIb), listenerValue(leftIb),
+					listenerLabel(rightIb), listenerValue(rightIb)));
+			else
+				listenerRows.push(makeRow(listenerLabel(leftIb), listenerValue(leftIb)));
+		}
+
 		/* The configuration rows and the service controls belong together: the
 		 * rows are what the buttons act on, so they share one card instead of
 		 * two half-empty ones. */
@@ -995,9 +1038,8 @@ return view.extend({
 			E('div', { 'class': 'wrtbox-kv-list' }, [
 				makeRow(_('Profile'), st.active_profile_name || _('None')),
 				makeSplitRow(_('Runtime Mode'), modeEl,
-					_('Panel Port'), portParts.length ? portParts.join(' · ') : '-'),
-				makeRow(_('Inbounds'), modeChips)
-			]),
+					_('Panel Port'), portParts.length ? portParts.join(' · ') : '-')
+			].concat(listenerRows)),
 			E('div', { 'class': 'wrtbox-card-foot is-actions-only' }, [
 				E('div', { 'class': 'wrtbox-actions' }, [
 					this.serviceBtns.start,

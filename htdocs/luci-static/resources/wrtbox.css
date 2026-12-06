@@ -488,33 +488,6 @@
 	background: currentColor;
 }
 
-.wrtbox-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6.5px;
-	align-items: center;
-}
-
-.wrtbox-chip {
-	display: inline-flex;
-	align-items: center;
-	max-width: 100%;
-	padding: 2.5px 9.5px;
-	border: 1px solid var(--wrtbox-line-soft);
-	border-radius: 999px;
-	background: var(--wrtbox-surface-strong);
-	color: var(--wrtbox-muted);
-	font-size: 12.5px;
-	line-height: 1.5;
-	word-break: break-word;
-}
-
-.wrtbox-chip.is-mono {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 12px;
-	color: inherit;
-}
-
 /* The service card borrows the colour of its own state as a wash along the top
  * edge, so the page is not a wall of identical grey rectangles. Tints are mixed
  * from the state token, which is why they stay right in both modes. */

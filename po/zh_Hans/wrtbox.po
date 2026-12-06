@@ -33,9 +33,6 @@ msgstr "配置文件"
 msgid "Runtime Mode"
 msgstr "运行模式"
 
-msgid "Inbounds"
-msgstr "入站模式"
-
 msgid "Arch"
 msgstr "架构"
 
@@ -503,3 +500,25 @@ msgstr "已安装的 %s 比最新正式版 %s 更新，继续会将其替换为�
 
 msgid "Version to install: %s"
 msgstr "安装版本：%s"
+
+
+msgid "%s Port"
+msgstr "%s 端口"
+
+msgid "Proxy Port"
+msgstr "代理端口"
+
+msgid "DNS Port"
+msgstr "DNS 端口"
+
+msgid "SOCKS Port"
+msgstr "SOCKS 端口"
+
+msgid "HTTP Port"
+msgstr "HTTP 端口"
+
+msgid "Check failed"
+msgstr "检查失败"
+
+msgid "Install failed"
+msgstr "安装失败"

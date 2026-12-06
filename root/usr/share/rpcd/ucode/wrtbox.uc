@@ -129,6 +129,11 @@ function inspectJsonFile(path) {
 	let apiPath = '';
 	let ruleSets = 0;
 	let outbounds = 0;
+	/* Inbounds that listen on a port, as structured data: the UI labels them by
+	 * what they serve (proxy, DNS) instead of echoing "mixed (:7890)". The
+	 * interception inbounds (tun/ebpf) are not listeners of that kind - they are
+	 * already reported by the runtime mode - and are left out. */
+	let listeners = [];
 
 	if (type(cfg.inbounds) == 'array') {
 		for (let ib in cfg.inbounds) {
@@ -149,6 +154,15 @@ function inspectJsonFile(path) {
 				coreMode = (coreMode == 'tun') ? 'both' : 'ebpf';
 			} else if (ib.listen_port) {
 				desc = sprintf('%s (:%d)', t, int(ib.listen_port));
+				let network = '';
+				if (type(ib.network) == 'string') network = trim(ib.network);
+				else if (type(ib.network) == 'array') network = join('+', ib.network);
+				push(listeners, {
+					type: t,
+					listen: trim(ib.listen || ''),
+					port: int(ib.listen_port),
+					network: network
+				});
 			}
 			if (index(modes, desc) < 0) push(modes, desc);
 		}
@@ -201,6 +215,7 @@ function inspectJsonFile(path) {
 	return {
 		modes: modes,
 		mode: coreMode,
+		listeners: listeners,
 		tun_interfaces: tunIfaces,
 		clash_host: clashHost,
 		clash_port: clashPort,
@@ -224,7 +239,10 @@ function inspectJsonFile(path) {
 
 const ARCH_CACHE = '/tmp/wrtbox_arch.cache';
 const COREVER_CACHE = '/tmp/wrtbox_corever.cache';
-const SUMMARY_CACHE = '/tmp/wrtbox_summary.cache';
+/* Bumped when the shape of a summary changes: the entry is keyed by the config
+ * file only, so an old entry would be served to the new UI without the fields
+ * it now reads. */
+const SUMMARY_CACHE = '/tmp/wrtbox_summary_v2.cache';
 
 function cachedArch() {
 	let raw = fs.readfile(ARCH_CACHE);
@@ -283,6 +301,28 @@ function cachedSummary(path, tag) {
 	let summary = inspectJsonFile(path);
 	try { fs.writefile(cacheFile, key + '\n' + sprintf('%J', summary)); } catch (e) {}
 	return summary;
+}
+
+/* ---------- shared helpers ---------- */
+
+function serviceRunning() {
+	let svc = ubus.call('service', 'list', { name: 'wrtbox' });
+
+	return !!(svc && svc.wrtbox && svc.wrtbox.instances && svc.wrtbox.instances.wrtbox
+		&& svc.wrtbox.instances.wrtbox.running);
+}
+
+function activeSummaryOf(cursor) {
+	let activeId = getMainOpt(cursor, 'active_profile', '');
+
+	if (fs.stat(ACTIVE_CONF)) return cachedSummary(ACTIVE_CONF, 'active');
+
+	if (activeId != '' && validId(activeId)) {
+		let pf = sprintf('%s/%s.json', PROFILES_DIR, activeId);
+		if (fs.stat(pf)) return cachedSummary(pf, 'active');
+	}
+
+	return null;
 }
 
 /* ---------- background release checks ---------- */
@@ -349,21 +389,11 @@ return {
 
 				let arch = cachedArch();
 
-				let svc = ubus.call('service', 'list', { name: 'wrtbox' });
-				let running = false;
-
-				if (svc && svc.wrtbox && svc.wrtbox.instances && svc.wrtbox.instances.wrtbox)
-					running = !!svc.wrtbox.instances.wrtbox.running;
+				let running = serviceRunning();
 
 				let activeId = getMainOpt(cursor, 'active_profile', '');
 				let activeName = activeId != '' ? (cursor.get('wrtbox', activeId, 'name') || activeId) : '';
-				let activeSummary = null;
-				if (fs.stat(ACTIVE_CONF)) {
-					activeSummary = cachedSummary(ACTIVE_CONF, 'active');
-				} else if (activeId != '' && validId(activeId)) {
-					let pf = sprintf('%s/%s.json', PROFILES_DIR, activeId);
-					if (fs.stat(pf)) activeSummary = cachedSummary(pf, 'active');
-				}
+				let activeSummary = activeSummaryOf(cursor);
 
 				return {
 					autostart: isServiceEnabled(),
