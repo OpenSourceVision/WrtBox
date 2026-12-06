@@ -231,23 +231,80 @@ return view.extend({
 		return !!(this.coreTask && this.coreTask.status === 'running');
 	},
 
+	/* Release tags look like "v1.14.7-reF1nd" or "v1.15.0-alpha.16-reF1nd". Only
+	 * the dotted numbers order them; a pre-release suffix only breaks ties, so a
+	 * beta never outranks the stable build with the same number. */
+	parseCoreVersion: function(tag) {
+		if (!tag) return null;
+		var s = String(tag).replace(/^v/i, '').replace(/-re[Ff]1nd$/i, '');
+		var pre = null;
+		var dash = s.indexOf('-');
+		if (dash >= 0) {
+			pre = s.slice(dash + 1).toLowerCase();
+			s = s.slice(0, dash);
+		}
+		var parts = s.split('.');
+		var nums = [];
+		for (var i = 0; i < parts.length; i++) {
+			if (!/^\d+$/.test(parts[i])) return null;
+			nums.push(parseInt(parts[i], 10));
+		}
+		if (!nums.length) return null;
+		return { nums: nums, pre: pre };
+	},
+
+	/* -1 when a is older than b, 0 when they are the same build, 1 when newer,
+	 * null when either tag is not numeric (a custom build, for instance). */
+	compareCoreTags: function(a, b) {
+		var va = this.parseCoreVersion(a);
+		var vb = this.parseCoreVersion(b);
+		if (!va || !vb) return null;
+		var len = Math.max(va.nums.length, vb.nums.length);
+		for (var i = 0; i < len; i++) {
+			var na = va.nums[i] || 0;
+			var nb = vb.nums[i] || 0;
+			if (na !== nb) return na < nb ? -1 : 1;
+		}
+		if (va.pre === vb.pre) return 0;
+		if (!va.pre) return 1;
+		if (!vb.pre) return -1;
+		return va.pre < vb.pre ? -1 : 1;
+	},
+
+	/* The feed only carries stable releases, so the installed build can already
+	 * be ahead of it: an older build installed from the pre-release era is newer
+	 * than the current stable tag. Comparing numbers keeps that from being
+	 * advertised as an update, which would silently move the user backwards. */
+	coreRelation: function(st) {
+		if (!st || !st.core_exists || !this.coreLatest || !this.coreLatest.tag) return 'unknown';
+		var installed = st.core_tag || st.core_version || '';
+		var cmp = this.compareCoreTags(installed, this.coreLatest.tag);
+		if (cmp === null) return installed === this.coreLatest.tag ? 'same' : 'upgrade';
+		if (cmp < 0) return 'upgrade';
+		return cmp > 0 ? 'downgrade' : 'same';
+	},
+
 	/* What the button does depends on what is already on disk: nothing installed
-	 * means a plain download, a newer tag means an update, the same tag means
+	 * means a plain download, a newer release means an update, the same tag means
 	 * the binary is downloaded again and swapped for itself. */
 	coreInstallAction: function(st) {
 		if (!st.core_exists) return 'install';
-		if (st.core_tag && this.coreLatest && this.coreLatest.tag && st.core_tag !== this.coreLatest.tag)
-			return 'update';
+		var rel = this.coreRelation(st);
+		if (rel === 'upgrade') return 'update';
+		if (rel === 'downgrade') return 'replace';
 		return 'reinstall';
 	},
 
 	coreInstallLabel: function(st) {
+		var action = this.coreInstallAction(st);
+		if (action === 'replace')
+			return _('Install %s').format(this.coreTargetTag(st) || '');
 		var labels = {
 			install: _('Install Core'),
 			update: _('Update Core'),
 			reinstall: _('Reinstall')
 		};
-		return labels[this.coreInstallAction(st)] || _('Install Core');
+		return labels[action] || _('Install Core');
 	},
 
 	setCoreBadge: function(state) {
@@ -291,7 +348,10 @@ return view.extend({
 			this.setCoreBadge(null);
 			return;
 		}
-		this.setCoreBadge(st.core_tag && st.core_tag === release.tag ? 'latest' : 'update');
+		/* The stable feed is the only source, so an installed build that is already
+		 * ahead of it is neither "update available" nor "up to date": no badge. */
+		var rel = this.coreRelation(st);
+		this.setCoreBadge(rel === 'upgrade' ? 'update' : (rel === 'downgrade' ? null : 'latest'));
 	},
 
 	updateCoreCard: function(st) {
@@ -552,7 +612,8 @@ return view.extend({
 	/* A reinstall throws away a working binary to download the same version
 	 * again, so it asks first — same guard as uninstall, except the cost is a
 	 * short outage rather than a missing core. A plain first install has
-	 * nothing to overwrite and stays a single click. */
+	 * nothing to overwrite and stays a single click. Going backwards is never
+	 * a one-click action either. */
 	confirmInstallCore: function() {
 		var self = this;
 		var st = this.currentStatus || {};
@@ -562,7 +623,12 @@ return view.extend({
 			return;
 		}
 
-		if (this.coreInstallAction(st) !== 'reinstall') {
+		var action = this.coreInstallAction(st);
+		if (action === 'replace') {
+			this.confirmReplaceCore(st);
+			return;
+		}
+		if (action !== 'reinstall') {
 			this.installCore();
 			return;
 		}
@@ -582,7 +648,47 @@ return view.extend({
 				E('p', { 'class': 'wrtbox-confirm-lead' },
 					_('The same core version is downloaded again and swapped in place. The service stops while the binary is replaced and starts again afterwards.')),
 				E('ul', { 'class': 'wrtbox-confirm-list' }, [
-					E('li', {}, _('Version to reinstall: %s').format(st.core_tag || st.core_version || '-')),
+					E('li', {}, _('Version to reinstall: %s').format(this.coreTargetTag(st) || '-')),
+					E('li', {}, _('Proxied traffic drops for a few seconds while the service restarts')),
+					E('li', {}, _('Kept: profiles, subscriptions, cache and settings')),
+					E('li', {}, _('The previous core is restored automatically if the new one fails to start'))
+				]),
+				E('div', { 'class': 'wrtbox-modal-actions' }, [
+					E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, _('Cancel')),
+					confirmBtn
+				])
+			])
+		]);
+	},
+
+	coreTargetTag: function(st) {
+		return ((this.coreLatest && this.coreLatest.tag) || (st && (st.core_tag || st.core_version)) || '').replace(/^v/, '');
+	},
+
+	/* The feed is stable-only, so a binary installed back when the pre-release
+	 * channel existed can sit ahead of it. Clicking "update" there would move the
+	 * user backwards, so that path spells out the direction first. */
+	confirmReplaceCore: function(st) {
+		var self = this;
+		var target = this.coreTargetTag(st);
+
+		var confirmBtn = E('button', {
+			'type': 'button', 'class': 'cbi-button wrtbox-btn-caution',
+			'click': function() {
+				confirmBtn.disabled = true;
+				confirmBtn.textContent = _('Replacing...');
+				ui.hideModal();
+				self.installCore();
+			}
+		}, _('Replace'));
+
+		ui.showModal(_('Replace Core?'), [
+			E('div', { 'class': 'cbi-map wrtbox-modal' }, [
+				E('p', { 'class': 'wrtbox-confirm-lead' },
+					_('The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build.')
+						.format(st.core_tag || st.core_version || '-', target || '-')),
+				E('ul', { 'class': 'wrtbox-confirm-list' }, [
+					E('li', {}, _('Version to install: %s').format(target || '-')),
 					E('li', {}, _('Proxied traffic drops for a few seconds while the service restarts')),
 					E('li', {}, _('Kept: profiles, subscriptions, cache and settings')),
 					E('li', {}, _('The previous core is restored automatically if the new one fails to start'))

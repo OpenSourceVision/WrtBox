@@ -485,3 +485,21 @@ msgstr "超时"
 
 msgid "Version to reinstall: %s"
 msgstr "重装版本：%s"
+
+msgid "Install %s"
+msgstr "安装 %s"
+
+msgid "Replace"
+msgstr "替换"
+
+msgid "Replace Core?"
+msgstr "替换内核？"
+
+msgid "Replacing..."
+msgstr "正在替换…"
+
+msgid "The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build."
+msgstr "已安装的 %s 比最新正式版 %s 更新，继续会将其替换为正式版。"
+
+msgid "Version to install: %s"
+msgstr "安装版本：%s"

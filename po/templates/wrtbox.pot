@@ -485,3 +485,21 @@ msgstr ""
 
 msgid "Version to reinstall: %s"
 msgstr ""
+
+msgid "Install %s"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Replace Core?"
+msgstr ""
+
+msgid "Replacing..."
+msgstr ""
+
+msgid "The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build."
+msgstr ""
+
+msgid "Version to install: %s"
+msgstr ""
