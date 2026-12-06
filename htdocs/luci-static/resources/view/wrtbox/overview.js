@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '8';
+var CSS_VERSION = '9';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -609,6 +609,16 @@ return view.extend({
 		this.coreEls.cdnToggle.disabled = !!on;
 	},
 
+	/* ui.showModal() owns one shared dialog element and resets its class list on
+	 * every open, so the marker has to be re-applied each time. It is what keeps
+	 * the frame, the title and the dim backdrop painted by wrtbox.css instead of
+	 * inheriting whatever theme is active. */
+	showDialog: function(title, children) {
+		var dlg = ui.showModal(title, children);
+		if (dlg && dlg.classList) dlg.classList.add('wrtbox-dialog');
+		return dlg;
+	},
+
 	/* A reinstall throws away a working binary to download the same version
 	 * again, so it asks first — same guard as uninstall, except the cost is a
 	 * short outage rather than a missing core. A plain first install has
@@ -643,7 +653,7 @@ return view.extend({
 			}
 		}, _('Reinstall'));
 
-		ui.showModal(_('Reinstall Core?'), [
+		this.showDialog(_('Reinstall Core?'), [
 			E('div', { 'class': 'cbi-map wrtbox-modal' }, [
 				E('p', { 'class': 'wrtbox-confirm-lead' },
 					_('The same core version is downloaded again and swapped in place. The service stops while the binary is replaced and starts again afterwards.')),
@@ -682,7 +692,7 @@ return view.extend({
 			}
 		}, _('Replace'));
 
-		ui.showModal(_('Replace Core?'), [
+		this.showDialog(_('Replace Core?'), [
 			E('div', { 'class': 'cbi-map wrtbox-modal' }, [
 				E('p', { 'class': 'wrtbox-confirm-lead' },
 					_('The installed %s is newer than the latest stable release %s. Continuing replaces it with the stable build.')
@@ -744,7 +754,7 @@ return view.extend({
 			}
 		}, _('Uninstall'));
 
-		ui.showModal(_('Uninstall Core?'), [
+		this.showDialog(_('Uninstall Core?'), [
 			E('div', { 'class': 'cbi-map wrtbox-modal' }, [
 				E('p', { 'class': 'wrtbox-confirm-lead' },
 					_('The core binary will be deleted and the service stopped immediately. Proxied traffic drops until the core is installed again.')),

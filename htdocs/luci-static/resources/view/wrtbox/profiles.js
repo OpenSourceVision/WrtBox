@@ -11,12 +11,16 @@ var callActivateProfile = rpc.declare({ object: 'luci.wrtbox', method: 'activate
 var callUpdateSubscription = rpc.declare({ object: 'luci.wrtbox', method: 'update_subscription', params: ['id'] });
 var callSaveSubSettings = rpc.declare({ object: 'luci.wrtbox', method: 'save_sub_settings', params: ['auto_update', 'cron', 'user_agent'] });
 
+/* Same value as CSS_VERSION in overview.js: the three views share one
+ * stylesheet, and a stale cached copy is the usual cause of a half-styled page. */
+var CSS_VERSION = '9';
+
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
 	var link = document.createElement('link');
 	link.id = 'wrtbox-theme-style';
 	link.rel = 'stylesheet';
-	link.href = '/luci-static/resources/wrtbox.css';
+	link.href = '/luci-static/resources/wrtbox.css?v=' + CSS_VERSION;
 	document.head.appendChild(link);
 }
 
@@ -70,6 +74,15 @@ return view.extend({
 			self.profileList = list;
 			self.renderTable(list);
 		});
+	},
+
+	/* LuCI reuses one dialog element and wipes its class list on every open, so
+	 * the marker has to be re-applied each time; it switches the dialog frame,
+	 * title and backdrop over to wrtbox.css instead of the active theme. */
+	showDialog: function(title, children) {
+		var dlg = ui.showModal(title, children);
+		if (dlg && dlg.classList) dlg.classList.add('wrtbox-dialog');
+		return dlg;
 	},
 
 	openProfileModal: function(mode, existing) {
@@ -209,7 +222,7 @@ return view.extend({
 			E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, _('Cancel')),
 			saveBtn
 		]));
-		ui.showModal(existing ? _('Edit Profile: %s').format(existing.name) : (isSub ? _('Add Subscription') : _('Add Local JSON')), [
+		self.showDialog(existing ? _('Edit Profile: %s').format(existing.name) : (isSub ? _('Add Subscription') : _('Add Local JSON')), [
 			E('div', { 'class': 'cbi-map wrtbox-modal' }, body)
 		]);
 	},
