@@ -59,6 +59,11 @@ var callSaveCoreSettings = rpc.declare({
  * looks broken in ways that are hard to explain. */
 var CSS_VERSION = '15';
 
+/* Status poll period in seconds. Uptime and memory are two small /proc reads,
+ * so this can afford to be short; five seconds makes a start or a restart show
+ * up while the user is still looking at the card. */
+var STATUS_POLL_INTERVAL = 5;
+
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
 	var link = document.createElement('link');
@@ -155,6 +160,7 @@ return view.extend({
 	coreCheckFailed: false,
 	coreTimer: null,
 	statusPollFn: null,
+	statusPollTimer: null,
 	coreSettingsPending: null,
 	statusSeq: 0,
 	coreTask: { status: 'idle', progress: 0, message: '' },
@@ -1047,7 +1053,7 @@ return view.extend({
 		};
 
 		var runtime = st.runtime || null;
-		var runtimeRow = (isRunning && runtime && runtime.uptime > 0)
+		var runtimeRow = (isRunning && runtime && runtime.uptime != null)
 			? makeSplitRow(_('Running Time'), formatUptime(runtime.uptime),
 				_('Memory Usage'), formatMemory(runtime.rss))
 			: makeSplitRow(_('Running Time'), '-', _('Memory Usage'), '-');
@@ -1089,6 +1095,34 @@ return view.extend({
 		if (!st.config_available)
 			return _('No configuration is available. Select or add a profile first.');
 		return null;
+	},
+
+	/* poll.add() runs the callback synchronously, while the node render()
+	 * returns is only inserted into the document after render() has returned.
+	 * Registering from inside render() therefore handed the first callback a
+	 * detached card, which removed itself from the poll queue - the page then
+	 * kept showing "Stopped" and "-" until a reload fetched a fresh status in
+	 * load(). Registering one task later means every poll starts on a card
+	 * that is already in the page; a card that is momentarily detached now
+	 * only skips a round, and unload() is what stops the timer. */
+	startStatusPolling: function() {
+		var self = this;
+
+		if (this.statusPollFn) return;
+
+		this.statusPollFn = function() {
+			if (!self.overviewContainerEl || !document.body.contains(self.overviewContainerEl))
+				return;
+			if (document.hidden) return;
+			return self.refreshStatus().catch(function(err) {
+				console.error('Failed to poll WRTBox status:', err);
+			});
+		};
+
+		this.statusPollTimer = window.setTimeout(function() {
+			self.statusPollTimer = null;
+			if (self.statusPollFn) poll.add(self.statusPollFn, STATUS_POLL_INTERVAL);
+		}, 0);
 	},
 
 	refreshStatus: function() {
@@ -1164,15 +1198,7 @@ return view.extend({
 
 		if (this.coreTaskRunning()) this.startCorePolling();
 
-		this.statusPollFn = function() {
-			if (!self.overviewContainerEl || !document.body.contains(self.overviewContainerEl)) {
-				poll.remove(self.statusPollFn);
-				return;
-			}
-			if (document.hidden) return;
-			return self.refreshStatus();
-		};
-		poll.add(this.statusPollFn, 10);
+		this.startStatusPolling();
 
 		return E('div', { 'class': 'cbi-map wrtbox-overview-page', 'data-wrtbox-scheme': themeScheme() }, [
 			this.overviewContainerEl
@@ -1180,6 +1206,10 @@ return view.extend({
 	},
 
 	unload: function() {
+		if (this.statusPollTimer) {
+			clearTimeout(this.statusPollTimer);
+			this.statusPollTimer = null;
+		}
 		if (this.coreTimer) {
 			clearInterval(this.coreTimer);
 			this.coreTimer = null;
