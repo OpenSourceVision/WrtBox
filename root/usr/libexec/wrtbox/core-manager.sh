@@ -1,15 +1,16 @@
 #!/bin/sh
 # WRTBox core manager for reF1nd/sing-box-releases.
 #
-# The core binary always lives at CORE_PATH on flash. Downloads probe the
-# direct GitHub endpoint and the built-in mirrors in parallel, use the fastest
-# reachable source and fall back to the next one on failure, then swap the
-# binary atomically and roll back when the new core cannot be used.
+# The core binary always lives at CORE_PATH on flash. One switch (UCI
+# cdn_mode) drives both the update check and the installer: with acceleration
+# on, every configured CDN is raced and the fastest one serves the metadata
+# and the archive; with it off, the direct GitHub endpoint is used on its own.
+# The binary is swapped atomically and rolled back when it cannot be used.
 
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="6"
+CORE_MANAGER_REV="7"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -133,18 +134,44 @@ prefix_url() {
 	esac
 }
 
-# Probe the release feed through direct GitHub and every mirror in parallel.
-# Prints "<latency_ms>\t<source>" lines sorted by latency and caches the result.
+# CDN acceleration is a two-state switch (uci cdn_mode): "auto" is on, "off"
+# is direct. Both the update check and the installer go through these helpers,
+# so the switch means exactly the same thing in both paths:
+#   on  -> race every configured CDN, use the fastest, never touch direct
+#   off -> use the direct GitHub endpoint alone, no probing at all
+cdn_enabled() {
+	[ "$(get_uci cdn_mode auto)" != "off" ]
+}
+
+# All configured mirrors, with the user-pinned prefix first.
+cdn_list() {
+	local custom
+	custom="$(get_uci cdn_custom '')"
+	printf '%s\n%s\n' "$custom" "$DEFAULT_CDNS" | tr ' ' '\n' | awk 'NF && !seen[$0]++'
+}
+
+# Race the release feed through every configured CDN in parallel and print
+# "<latency_ms>\t<source>" lines sorted by latency. The cache key carries the
+# mode and custom prefix, so changing the switch invalidates it. Pass 1 to
+# force a fresh full probe for diagnostics: that measures mirrors even when
+# acceleration is off and never writes the shared cache.
 probe_sources() {
-	local now cached tmp i prefix url res code
+	local force="${1:-0}" now cached cts ctag tag tmp i prefix url res code
+
+	if [ "$force" != 1 ] && ! cdn_enabled; then
+		return 0
+	fi
+
+	tag="on:$(get_uci cdn_custom '')"
+	[ "$force" = 1 ] && tag="probe"
 	now="$(date +%s)"
 
-	if [ -f "$SOURCE_CACHE" ]; then
+	if [ "$force" != 1 ] && [ -f "$SOURCE_CACHE" ]; then
 		cached="$(sed -n '1p' "$SOURCE_CACHE" 2>/dev/null)"
-		case "$cached" in
-			''|*[!0-9]*) cached=0 ;;
-		esac
-		if [ $((now - cached)) -lt "$SOURCE_TTL" ] && \
+		cts="${cached%% *}"
+		ctag="${cached##* }"
+		case "$cts" in ''|*[!0-9]*) cts=0 ;; esac
+		if [ "$ctag" = "$tag" ] && [ $((now - cts)) -lt "$SOURCE_TTL" ] && \
 		   [ "$(wc -l < "$SOURCE_CACHE" 2>/dev/null || echo 0)" -gt 1 ]; then
 			sed -n '2,$p' "$SOURCE_CACHE"
 			return 0
@@ -152,9 +179,10 @@ probe_sources() {
 	fi
 
 	tmp="/tmp/wrtbox_probe_$$"
+	rm -rf "$tmp"
 	mkdir -p "$tmp"
 	i=0
-	for prefix in direct $DEFAULT_CDNS; do
+	for prefix in $(cdn_list); do
 		i=$((i + 1))
 		(
 			url="$(prefix_url "$prefix" "$ATOM_URL")"
@@ -173,88 +201,61 @@ probe_sources() {
 	wait
 
 	if [ -n "$(ls -A "$tmp" 2>/dev/null)" ]; then
-		{
-			printf '%s\n' "$now"
+		if [ "$force" = 1 ]; then
 			cat "${tmp}"/* 2>/dev/null | sort -n
-		} > "$SOURCE_CACHE"
+		else
+			{
+				printf '%s %s\n' "$now" "$tag"
+				cat "${tmp}"/* 2>/dev/null | sort -n
+			} > "$SOURCE_CACHE"
+			sed -n '2,$p' "$SOURCE_CACHE"
+		fi
 		rm -rf "$tmp"
-		sed -n '2,$p' "$SOURCE_CACHE"
 		return 0
 	fi
 
-	# No source answered: never cache an empty result, otherwise the next
-	# call would be stuck on "direct only" for a whole TTL.
+	# No CDN answered: never cache an empty result, otherwise the next call
+	# would be stuck for a whole TTL.
 	rm -rf "$tmp"
 	rm -f "$SOURCE_CACHE"
-	log_task "source probe: no mirror or direct GitHub endpoint reachable"
+	log_task "source probe: no CDN mirror reachable"
 	return 1
 }
 
-# Ordered download sources: optional custom prefix, mirrors by measured
-# latency and finally the direct GitHub endpoint.
-#
-# When the probe reaches nothing this returns failure instead of falling back
-# to "try all eleven mirrors in turn". That fallback used to be the worst case
-# of a failed check: eleven mirrors x (atom 12 s + asset list 10 s) is minutes
-# of waiting before the UI can say "no network". Nothing that cannot answer the
-# feed in six seconds will deliver a 30 MB archive anyway, so the honest answer
-# is the fast one. A custom prefix is still tried: the user pinned it, and it
-# may sit on a host the probe does not know.
+# The single source list shared by the update check and the core installer.
+#   off -> "direct", nothing else, no probing
+#   on  -> every CDN ranked by the feed probe, fastest first
+# Direct GitHub is never appended when acceleration is on: mirrors only. When
+# no CDN could be measured, fail instead of handing the caller eleven mirrors
+# to try in turn - that serial fallback made a failed check take minutes.
 ordered_sources() {
-	local mode custom probed
-	mode="$(get_uci cdn_mode auto)"
-	custom="$(get_uci cdn_custom '')"
-	if [ "$mode" = "off" ]; then
+	local probed
+	if ! cdn_enabled; then
 		printf 'direct\n'
 		return 0
 	fi
 	probed="$(probe_sources | awk '{ print $2 }')"
-	if [ -z "$probed" ]; then
-		if [ -n "$custom" ]; then
-			printf '%s\n%s\n' "$custom" 'direct'
-		fi
-		return 1
-	fi
-	{
-		[ -n "$custom" ] && printf '%s\n' "$custom"
-		printf '%s\n' "$probed"
-		printf 'direct\n'
-	} | awk 'NF && !seen[$0]++'
+	[ -n "$probed" ] || return 1
+	printf '%s\n' "$probed"
 }
 
 top_sources() {
 	ordered_sources | awk 'NR <= 3'
 }
 
-# Rank the mirrors by how fast they actually deliver the asset, measured with a
-# 512 KB range request against the real file.
-#
-# Two things made the old ranking put direct GitHub first and then stall:
-#
-#  - it only measured ordered_sources(), the mirrors whose atom feed answered.
-#    A host can fail the feed and still serve release assets, and that list
-#    also carried direct GitHub, so the slowest option could win the race.
-#  - 256 KB is small enough to be answered from the first packets. On a link
-#    that throttles or resets long transfers the sample looks fast, the real
-#    download then died at 0.0 MB after 84 s, and only the next source worked.
-#
-# Every mirror is measured now, with a bigger sample, and direct GitHub is left
-# out on purpose: with CDN acceleration on, "fastest" means fastest mirror.
-# direct stays at the tail of the fallback chain in download_asset(), which is
-# where it belongs for the case no mirror serves the file at all.
-#
-# Empty output means no mirror served the range, so the caller keeps the
-# probe order.
+# Rank every CDN by how fast it actually delivers the asset, measured with a
+# 512 KB range request against the real file. Feed latency says little about a
+# 30 MB transfer, so the download order comes from this race, not from the
+# feed probe. With acceleration off there is nothing to measure and direct
+# GitHub is never part of this race. Empty output means no mirror served the
+# range; the caller falls back to the feed-probe order (still CDN only).
 rank_asset_sources() {
 	local url="$1"
 	local dir="/tmp/wrtbox_speed_$$"
-	local i=0 prefix speed code res u mode custom list
+	local i=0 prefix speed code res u list
 
-	mode="$(get_uci cdn_mode auto)"
-	[ "$mode" = "off" ] && return 0
-
-	custom="$(get_uci cdn_custom '')"
-	list="$(printf '%s\n%s\n' "$custom" "$DEFAULT_CDNS" | tr ' ' '\n' | awk 'NF && !seen[$0]++')"
+	cdn_enabled || return 0
+	list="$(cdn_list)"
 
 	rm -rf "$dir"
 	mkdir -p "$dir" || return 1
@@ -649,7 +650,11 @@ fetch_release_info() {
 
 	if [ "$rc" -ne 0 ]; then
 		log_task "release metadata: every source failed (tag ${target_tag:-latest})"
-		ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata. Check network connectivity." });'
+		if cdn_enabled; then
+			ucode -e 'printf("%J\n", { ok: false, error: "No CDN mirror reachable. Check the network or turn off CDN acceleration." });'
+		else
+			ucode -e 'printf("%J\n", { ok: false, error: "Failed to fetch release metadata. Check network connectivity." });'
+		fi
 		return 1
 	fi
 	return 0
@@ -662,7 +667,7 @@ fmt_mb() {
 	printf '%d.%d' $(( b / 1048576 )) $(( (b % 1048576) * 10 / 1048576 ))
 }
 
-# Download the asset, walking the ordered source list until one works.
+# Download the asset, walking the switch-selected source list until one works.
 # Prints the URL that succeeded.
 #
 # curl runs in the background while we watch the file grow, so the progress
@@ -673,20 +678,29 @@ download_asset() {
 	local dest="$2"
 	local total="${3:-0}"
 	local label="$4"
-	local prefix url rc cpid cur last_cur last_pct idle pct msg order
+	local prefix url rc cpid cur last_cur last_pct idle pct msg order measured fallback
 
 	case "$total" in ''|*[!0-9]*) total=0;; esac
 
-	# Measure the real asset before committing to it: the fastest mirror for
-	# metadata is not always the fastest for 30 MB. The probe order stays as a
-	# tail so a mirror that refuses range requests but serves the file is still
-	# tried after the measured ones.
-	#
-	# Eleven mirrors take up to eight seconds to rank; say so, otherwise the
-	# task sits on "Downloading 0.0 MB" and reads as a hang.
-	set_task_state "running" 30 "Measuring mirrors..."
-	order="$(rank_asset_sources "$raw_url")"
-	for prefix in $( { printf '%s\n' "$order"; ordered_sources; } | awk 'NF && !seen[$0]++' ); do
+	# One switch selects the whole chain. With acceleration on, measure every
+	# CDN against the real asset and download from the fastest; the feed-probe
+	# order follows as a fallback for mirrors that refuse range requests. With
+	# it off, go straight to direct GitHub - no probing, no "measuring" message.
+	if cdn_enabled; then
+		set_task_state "running" 30 "Measuring mirrors..."
+		measured="$(rank_asset_sources "$raw_url")"
+		fallback="$(ordered_sources 2>/dev/null)"
+		order="$( { printf '%s\n' "$measured"; printf '%s\n' "$fallback"; } | awk 'NF && !seen[$0]++' )"
+	else
+		order="direct"
+	fi
+
+	if [ -z "$order" ]; then
+		log_task "no CDN mirror available; cannot download"
+		return 1
+	fi
+
+	for prefix in $order; do
 		url="$(prefix_url "$prefix" "$raw_url")"
 		log_task "Download attempt: ${url}"
 		rm -f "$dest"
@@ -1004,15 +1018,16 @@ cmd_check() {
 	return 0
 }
 
-# Diagnostic helper: refresh the source probe cache and print the results.
+# Diagnostic helper: probe every CDN and report its feed latency. This runs
+# even with acceleration off, so mirrors can be compared before enabling it;
+# it never touches the download path or the shared probe cache.
 test_cdn() {
-	rm -f "$SOURCE_CACHE"
-	probe_sources >/dev/null
+	local results
+	results="$(probe_sources 1)"
 	ucode -e '
-		let fs = require("fs");
-		let lines = split(fs.readfile(ARGV[0]) || "", "\n");
+		let lines = split(ARGV[0] || "", "\n");
 		let results = [];
-		for (let i = 1; i < length(lines); i++) {
+		for (let i = 0; i < length(lines); i++) {
 			let line = trim(lines[i]);
 			if (line == "") continue;
 			let parts = split(line, "\t");
@@ -1020,11 +1035,12 @@ test_cdn() {
 			push(results, { source: parts[1], latency_ms: int(parts[0]) });
 		}
 		printf("%J\n", { ok: length(results) > 0, results: results });
-	' "$SOURCE_CACHE"
+	' "$results"
 }
 
 # One-shot diagnostics covering everything that can block a core install.
 diag() {
+	local res
 	printf 'core-manager revision: %s\n' "$CORE_MANAGER_REV"
 	printf 'curl: %s\n' "$(command -v curl 2>/dev/null || echo MISSING)"
 	if command -v curl >/dev/null 2>&1; then
@@ -1039,11 +1055,10 @@ diag() {
 	printf '/tmp free: %sKB\n' "$(df -k /tmp | awk 'NR==2{print $4}')"
 	printf 'flash free: %sKB\n' "$(df -k /usr/libexec/wrtbox 2>/dev/null | awk 'NR==2{print $4}')"
 
-	printf '\nsource probe (feed reachability):\n'
-	rm -f "$SOURCE_CACHE"
-	probe_sources >/dev/null 2>&1
-	if [ -s "$SOURCE_CACHE" ]; then
-		sed -n '2,$p' "$SOURCE_CACHE" | awk -F'\t' '{ printf "  %sms\t%s\n", $1, $2 }'
+	printf '\nCDN mirrors (feed latency):\n'
+	res="$(probe_sources 1)"
+	if [ -n "$res" ]; then
+		printf '%s\n' "$res" | awk -F'\t' '{ printf "  %sms\t%s\n", $1, $2 }'
 	else
 		printf '  none reachable\n'
 	fi
