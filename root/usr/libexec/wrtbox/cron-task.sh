@@ -19,6 +19,11 @@ sync_cron() {
 			"$sub_expr" >> "$tmp_cron"
 	fi
 
+	# Unconditional: a long-running instance would otherwise grow its log inside
+	# tmpfs (RAM) without bound, since start_service only rotates on restart.
+	printf '0 * * * * /usr/libexec/wrtbox/rotate-log.sh >/dev/null 2>&1 # wrtbox-auto-log\n' \
+		>> "$tmp_cron"
+
 	mv -f "$tmp_cron" "$CRON_FILE"
 	/etc/init.d/cron reload >/dev/null 2>&1 || /etc/init.d/cron restart >/dev/null 2>&1 || true
 }

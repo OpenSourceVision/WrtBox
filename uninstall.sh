@@ -22,7 +22,7 @@
 #  apk/opkg 只回收自己登记的文件，下面这些运行时产物不会被它碰：
 #    /etc/wrtbox                     订阅 JSON、active.json、内核版本缓存
 #    /usr/libexec/wrtbox/sing-box    内核二进制（通常 20–60 MB）
-#    /etc/crontabs/root              订阅自动更新写入的 "# wrtbox-auto-sub" 行
+#    /etc/crontabs/root              订阅自动更新与日志轮转写入的 "# wrtbox-auto-*" 行
 #    nft inet wrtbox_tun             TUN 入站专用的独立防火墙表
 #    /tmp/wrtbox*                    下载缓冲、锁文件、任务状态
 #  另外中文翻译是独立包（luci-i18n-wrtbox-zh-cn），只删主包会把它留在系统里，
@@ -290,7 +290,7 @@ if [ -f "$CRON_FILE" ] && grep -q '# wrtbox-auto-' "$CRON_FILE" 2>/dev/null; the
 		rm -f "$_tmp_cron"
 	fi
 	[ -x /etc/init.d/cron ] && run /etc/init.d/cron reload
-	ok "已清除订阅自动更新计划任务"
+	ok "已清除订阅自动更新与日志轮转计划任务"
 else
 	ok "计划任务无 wrtbox 条目，跳过"
 fi

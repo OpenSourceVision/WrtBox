@@ -505,9 +505,17 @@ return {
 			call: function(req) {
 				let on = (req.args.enabled == '1' || req.args.enabled == 'true') ? '1' : '0';
 				let cursor = uci.cursor();
+				// Settle the boot link and stop a running instance before the
+				// commit, because the commit fires procd's reload trigger: the
+				// service must already be down when it runs, otherwise the
+				// trigger would cycle it back up. Turning the switch on only
+				// arms the boot link, it does not start anything now.
+				let rc = system(['/etc/init.d/wrtbox', on == '1' ? 'enable' : 'disable']);
+				if (on == '0') {
+					system(['/etc/init.d/wrtbox', 'stop']);
+				}
 				cursor.set('wrtbox', 'main', 'autostart', on);
 				cursor.commit('wrtbox');
-				let rc = system(['/etc/init.d/wrtbox', on == '1' ? 'enable' : 'disable']);
 				return { ok: rc == 0, autostart: on == '1' };
 			}
 		},
