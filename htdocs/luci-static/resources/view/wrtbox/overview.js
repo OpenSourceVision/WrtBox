@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '16';
+var CSS_VERSION = '17';
 
 /* Status poll period in seconds. Uptime and memory are two small /proc reads,
  * so this can afford to be short; five seconds makes a start or a restart show

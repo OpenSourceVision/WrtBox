@@ -577,12 +577,13 @@
 	padding: 9.5px 0;
 }
 
-/* Rows keep their own height instead of being spread over the card: the card
- * next door is taller, and justifying the list would stretch the gaps between
- * rows unevenly, which is exactly what makes a table look off. */
+/* Rows keep their own height instead of being spread over the card, and the
+ * list does not grow: the card next door may be taller, and any slack the
+ * list swallowed would sit under the last row, where there is no hairline to
+ * end it. The footer takes that slack instead. */
 .wrtbox-kv-list {
 	display: flex;
-	flex: 1 1 auto;
+	flex: 0 0 auto;
 	flex-direction: column;
 	justify-content: flex-start;
 	margin-top: -5px;
@@ -817,14 +818,22 @@
 }
 
 /* Full-bleed footer: the hairline runs the whole card width and pins the
- * secondary control (left) plus the actions (right) to the bottom edge. */
+ * secondary control (left) plus the actions (right) to the bottom edge.
+ *
+ * The footer, not the row list, is what absorbs the height the two cards are
+ * stretched to: when the card next door is taller, the extra space has to go
+ * somewhere, and inside the list it landed under the last row - no hairline
+ * there, so that row simply looked taller than the ones above it. Growing the
+ * footer keeps the hairline right under the last row, and pinning its content
+ * to the bottom keeps the buttons level with the other card's buttons. */
 .wrtbox-card-foot {
 	display: flex;
+	flex: 1 0 auto;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: 9px 14.5px;
-	margin: auto -17.5px -16px;
+	margin: 0 -17.5px -16px;
 	padding: 11.5px 17.5px 13.5px;
 	border-top: 1px solid var(--wrtbox-line-soft);
 }
