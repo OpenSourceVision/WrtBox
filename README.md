@@ -12,7 +12,7 @@ sing-box 图形面板 · OpenWrt 25+ · 全架构通用
 
 ## 界面
 
-![概览页](docs/images/overview.png)
+![概览页](docs/images/overview-20261206.png)
 
 ## 安装
 
