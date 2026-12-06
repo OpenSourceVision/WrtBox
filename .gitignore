@@ -5,14 +5,6 @@
 *.tar.xz
 .DS_Store
 sdk/
-tmp/
-dist/
-build/
-node_modules/
-package.json
-bun.lock
-public/
-
 
 # local working files (screenshots drafts, memory, test harness)
 .workbuddy/

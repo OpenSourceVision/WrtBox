@@ -8,14 +8,7 @@ msgstr ""
 msgid "A profile named \"%s\" already exists with a different type. Please choose another name."
 msgstr ""
 
-
 msgid "A profile named \"%s\" already exists. Saving will ask whether to overwrite it."
-msgstr ""
-
-msgid "Accelerate GitHub downloads for core binary installation and updates."
-msgstr ""
-
-msgid "Action \"%s\" failed: %s"
 msgstr ""
 
 msgid "Actions"
@@ -42,19 +35,7 @@ msgstr ""
 msgid "Another core operation is in progress."
 msgstr ""
 
-msgid "Arch"
-msgstr ""
-
-msgid "Auto"
-msgstr ""
-
 msgid "Auto-Update Subscriptions"
-msgstr ""
-
-msgid "Auto-filled from API service config. You can also edit the URL manually."
-msgstr ""
-
-msgid "Auto-filled from clash_api. You can also edit the URL manually."
 msgstr ""
 
 msgid "Boot Start"
@@ -64,9 +45,6 @@ msgid "CDN Acceleration"
 msgstr ""
 
 msgid "Cancel"
-msgstr ""
-
-msgid "Check"
 msgstr ""
 
 msgid "Check failed"
@@ -84,22 +62,13 @@ msgstr ""
 msgid "Clear"
 msgstr ""
 
-msgid "Configuration"
-msgstr ""
-
 msgid "Confirm Delete"
 msgstr ""
 
 msgid "Core"
 msgstr ""
 
-msgid "Core Binary Path"
-msgstr ""
-
 msgid "Core Log"
-msgstr ""
-
-msgid "Core Version"
 msgstr ""
 
 msgid "Core binary is missing or not executable. Install it first."
@@ -108,16 +77,10 @@ msgstr ""
 msgid "Core binary not installed yet"
 msgstr ""
 
-msgid "Core binary not installed yet (%s)."
-msgstr ""
-
 msgid "Core uninstalled."
 msgstr ""
 
 msgid "Current Version"
-msgstr ""
-
-msgid "Current: %s (%s)"
 msgstr ""
 
 msgid "DNS Port"
@@ -138,6 +101,9 @@ msgstr ""
 msgid "Direct"
 msgstr ""
 
+msgid "Disabled"
+msgstr ""
+
 msgid "Done."
 msgstr ""
 
@@ -150,7 +116,7 @@ msgstr ""
 msgid "Edit Profile: %s"
 msgstr ""
 
-msgid "External"
+msgid "Enabled"
 msgstr ""
 
 msgid "Failed"
@@ -165,25 +131,13 @@ msgstr ""
 msgid "Fetching \"%s\"..."
 msgstr ""
 
-msgid "Flash"
-msgstr ""
-
 msgid "Format JSON"
-msgstr ""
-
-msgid "Free"
-msgstr ""
-
-msgid "Free: %s"
 msgstr ""
 
 msgid "HTTP Port"
 msgstr ""
 
 msgid "Inactive"
-msgstr ""
-
-msgid "Independent installation path for sing-box. Does not overwrite /usr/bin/sing-box."
 msgstr ""
 
 msgid "Install %s"
@@ -213,9 +167,6 @@ msgstr ""
 msgid "Latest Version"
 msgstr ""
 
-msgid "Latest: "
-msgstr ""
-
 msgid "Local"
 msgstr ""
 
@@ -237,9 +188,6 @@ msgstr ""
 msgid "No log entries available."
 msgstr ""
 
-msgid "No panel config detected in profile; using official panel by default."
-msgstr ""
-
 msgid "No profiles yet."
 msgstr ""
 
@@ -252,15 +200,6 @@ msgstr ""
 msgid "Not checked yet"
 msgstr ""
 
-msgid "Note: API listen is 127.0.0.1; use 0.0.0.0 for LAN access"
-msgstr ""
-
-msgid "Note: external_controller is 127.0.0.1; use 0.0.0.0 for LAN access"
-msgstr ""
-
-msgid "OK (HTTP %d, %d ms)"
-msgstr ""
-
 msgid "Open Panel"
 msgstr ""
 
@@ -270,22 +209,13 @@ msgstr ""
 msgid "Overwrite"
 msgstr ""
 
-msgid "Panel"
-msgstr ""
-
 msgid "Panel Port"
-msgstr ""
-
-msgid "Panel URL"
 msgstr ""
 
 msgid "Please choose a valid daily update time."
 msgstr ""
 
 msgid "Please enter a profile name."
-msgstr ""
-
-msgid "Please enter a valid http:// or https:// panel URL."
 msgstr ""
 
 msgid "Please upload or enter sing-box JSON content."
@@ -313,9 +243,6 @@ msgid "Proxied traffic drops for a few seconds while the service restarts"
 msgstr ""
 
 msgid "Proxy Port"
-msgstr ""
-
-msgid "RAM"
 msgstr ""
 
 msgid "RPC error: %s"
@@ -351,9 +278,6 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-msgid "Running (PID: %s, RAM: %s)"
-msgstr ""
-
 msgid "Running Time"
 msgstr ""
 
@@ -378,25 +302,7 @@ msgstr ""
 msgid "Save failed: %s"
 msgstr ""
 
-msgid "Service"
-msgstr ""
-
 msgid "Service did not reach the requested state. Check the system log."
-msgstr ""
-
-msgid "Service is not running"
-msgstr ""
-
-msgid "Service is stopped. Start the service before opening the panel."
-msgstr ""
-
-msgid "Service restarted."
-msgstr ""
-
-msgid "Service started."
-msgstr ""
-
-msgid "Service stopped."
 msgstr ""
 
 msgid "Settings saved."
@@ -519,14 +425,8 @@ msgstr ""
 msgid "Version to install: %s"
 msgstr ""
 
-
 msgid "Version to reinstall: %s"
 msgstr ""
 
 msgid "WrtBox"
 msgstr ""
-
-msgid "clash_api is not configured in the active profile"
-msgstr ""
-
-

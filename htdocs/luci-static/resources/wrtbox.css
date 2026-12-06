@@ -230,7 +230,7 @@
 /* Native controls: themes give text fields their own border, radius, inner
  * shadow and focus glow, which is exactly what made the pages look different
  * from one theme to the next. */
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input:not([type='checkbox']):not([type='range']):not([type='file']):not([type='color']),
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) textarea {
 	max-width: 100%;
 	padding: 7px 10px;
@@ -265,8 +265,7 @@
  * page paints its own dark box those pseudo-elements show through as a white
  * tile with a foreign grey tick. The box is drawn on the input itself and the
  * tick is an inline SVG, so nothing is left for the theme to fill in. */
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox'],
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio'] {
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox'] {
 	position: relative;
 	display: inline-block;
 	flex: 0 0 auto;
@@ -288,8 +287,8 @@
 	transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio'])::before,
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio'])::after {
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox']::before,
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox']::after {
 	content: none;
 	background: none;
 	border: 0;
@@ -298,25 +297,13 @@
 	mask: none;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio'],
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio']:checked {
-	border-radius: 50%;
-}
-
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox']:checked {
 	border-color: var(--wrtbox-accent-solid);
 	background-color: var(--wrtbox-accent-solid);
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.6 6.3 11.7 12.8 4.6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio']:checked {
-	border-color: var(--wrtbox-accent-solid);
-	background-color: var(--wrtbox-accent-solid);
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3.2' fill='%23ffffff'/%3E%3C/svg%3E");
-	background-size: 8px 8px;
-}
-
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio']):disabled {
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox']:disabled {
 	cursor: not-allowed;
 	opacity: 0.55;
 }
@@ -434,10 +421,6 @@
 	align-items: stretch;
 }
 
-.wrtbox-dash .wrtbox-card-wide {
-	grid-column: 1 / -1;
-}
-
 /* ---------- Status marks, chips and pills ---------- */
 
 .wrtbox-status-badge {
@@ -511,30 +494,6 @@
 	background-image: linear-gradient(180deg, color-mix(in srgb, var(--wrtbox-danger) 7%, transparent), transparent 34%);
 }
 
-.wrtbox-checkbox {
-	display: inline-flex;
-	align-items: center;
-	gap: 6.5px;
-	color: var(--wrtbox-muted);
-	font-size: 13px;
-	cursor: pointer;
-	user-select: none;
-}
-
-.wrtbox-checkbox input[type='checkbox'] {
-	flex: 0 0 auto;
-	width: 15px;
-	height: 15px;
-	margin: 0;
-	accent-color: var(--wrtbox-accent-solid);
-	cursor: pointer;
-}
-
-.wrtbox-checkbox input[type='checkbox']:disabled {
-	cursor: not-allowed;
-	opacity: 0.55;
-}
-
 .wrtbox-pill {
 	display: inline-flex;
 	align-items: center;
@@ -603,11 +562,6 @@
 	font-size: 14.5px;
 	line-height: 1.55;
 	word-break: break-word;
-}
-
-.wrtbox-mono {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 13px;
 }
 
 /* Interception mode is the one value meant to be read at a glance, so it gets
@@ -904,10 +858,6 @@
 	margin-top: 5px;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) .cbi-value-description.is-warning {
-	color: var(--wrtbox-warning);
-}
-
 .wrtbox-table-scroll {
 	overflow-x: auto;
 }
@@ -1001,7 +951,6 @@
 /* ---------- Form controls ---------- */
 
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input.cbi-input-text,
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input.cbi-input-password,
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input[type='time'],
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input[type='url'],
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) select.cbi-input-select,
@@ -1016,8 +965,7 @@
 	box-shadow: none;
 }
 
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input[type='checkbox'],
-:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input[type='radio'] {
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) input[type='checkbox'] {
 	accent-color: var(--wrtbox-accent);
 }
 
@@ -1259,8 +1207,7 @@
 }
 
 .wrtbox-modal input[type='text'],
-.wrtbox-modal input[type='url'],
-.wrtbox-modal input[type='password'] {
+.wrtbox-modal input[type='url'] {
 	box-sizing: border-box;
 	width: 100%;
 }

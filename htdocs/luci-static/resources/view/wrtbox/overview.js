@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '17';
+var CSS_VERSION = '18';
 
 /* Status poll period in seconds. Uptime and memory are two small /proc reads,
  * so this can afford to be short; five seconds makes a start or a restart show
@@ -492,7 +492,7 @@ return view.extend({
 
 		els.checkBtn = E('button', {
 			'type': 'button', 'class': 'cbi-button cbi-button-action wrtbox-btn-check',
-			'click': function() { self.checkCoreUpdate(false, true); }
+			'click': function() { self.checkCoreUpdate(true); }
 		}, _('Check for updates'));
 
 		els.installBtn = E('button', {
@@ -579,7 +579,7 @@ return view.extend({
 		]);
 	},
 
-	checkCoreUpdate: function(silent, force) {
+	checkCoreUpdate: function(force) {
 		var self = this;
 		if (this.coreChecking) return;
 		this.coreChecking = true;

@@ -168,14 +168,9 @@ jobs:
           rsync -a --delete \
             --exclude='.git' \
             --exclude='.github' \
-            --exclude='.aistudio' \
             --exclude='.workbuddy' \
-            --exclude='public' \
             --exclude='sdk' \
             --exclude='out' \
-            --exclude='package.json' \
-            --exclude='bun.lock' \
-            --exclude='node_modules' \
             ../ package/luci-app-wrtbox/
 
           # chmod only what the package actually ships: a path left behind

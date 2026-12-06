@@ -7,7 +7,7 @@ var callGetLogs = rpc.declare({ object: 'luci.wrtbox', method: 'get_logs', param
 var callClearLogs = rpc.declare({ object: 'luci.wrtbox', method: 'clear_logs', params: ['type'] });
 
 /* Keep in step with CSS_VERSION in overview.js and profiles.js. */
-var CSS_VERSION = '15';
+var CSS_VERSION = '18';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -55,6 +55,8 @@ function themeScheme() {
 return view.extend({
 	currentType: 'service',
 	logBoxEl: null,
+	logPollFn: null,
+	logPollTimer: null,
 
 	load: function() { return callGetLogs(this.currentType); },
 
@@ -66,6 +68,26 @@ return view.extend({
 			self.logBoxEl.value = txt;
 			self.logBoxEl.scrollTop = self.logBoxEl.scrollHeight;
 		});
+	},
+
+	/* poll.add() fires the callback synchronously, before render()'s node has
+	 * been inserted into the page. Register one task later and stop the timer
+	 * in unload(), otherwise a page left behind keeps writing to a detached
+	 * textarea every four seconds. */
+	startLogPolling: function() {
+		var self = this;
+
+		if (this.logPollFn) return;
+
+		this.logPollFn = function() {
+			if (!self.logBoxEl || !document.body.contains(self.logBoxEl)) return;
+			return self.refreshLogs();
+		};
+
+		this.logPollTimer = window.setTimeout(function() {
+			self.logPollTimer = null;
+			if (self.logPollFn) poll.add(self.logPollFn, 4);
+		}, 0);
 	},
 
 	render: function(initial) {
@@ -84,7 +106,7 @@ return view.extend({
 			self.refreshLogs();
 		} }, [E('option', { 'value': 'service' }, _('Core Log')), E('option', { 'value': 'tasks' }, _('Plugin Log'))]);
 
-		poll.add(function() { return self.refreshLogs(); }, 4);
+		self.startLogPolling();
 
 		return E('div', { 'class': 'cbi-map wrtbox-log-page', 'data-wrtbox-scheme': themeScheme() }, [
 			E('div', { 'class': 'cbi-section' }, [
@@ -99,6 +121,17 @@ return view.extend({
 				this.logBoxEl
 			])
 		]);
+	},
+
+	unload: function() {
+		if (this.logPollTimer) {
+			clearTimeout(this.logPollTimer);
+			this.logPollTimer = null;
+		}
+		if (this.logPollFn) {
+			poll.remove(this.logPollFn);
+			this.logPollFn = null;
+		}
 	},
 
 	handleSaveApply: null,

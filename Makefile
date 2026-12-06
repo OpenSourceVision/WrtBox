@@ -41,7 +41,7 @@ include $(TOPDIR)/feeds/luci/luci.mk
 define Package/$(PKG_NAME)/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-mkdir -p /etc/wrtbox/profiles /usr/libexec/wrtbox /tmp/log
+mkdir -p /etc/wrtbox/profiles /etc/wrtbox/providers /usr/libexec/wrtbox /tmp/log
 chmod 0755 /etc/init.d/wrtbox 2>/dev/null || true
 chmod 0755 /usr/libexec/wrtbox/core-manager.sh \
 	/usr/libexec/wrtbox/sub-manager.uc \
@@ -49,11 +49,6 @@ chmod 0755 /usr/libexec/wrtbox/core-manager.sh \
 	/usr/libexec/wrtbox/cron-task.sh \
 	/usr/libexec/wrtbox/rotate-log.sh \
 	/usr/libexec/wrtbox/dep-check.sh 2>/dev/null || true
-# Package upgrades add and overwrite files but never remove retired ones. The
-# iface hotplug script is gone: core paths are fixed under /usr/libexec now, so
-# its "delayed start when the core lives in /tmp" branch never ran, and it read
-# a uci option that no longer exists.
-rm -f /etc/hotplug.d/iface/99-wrtbox
 /bin/sh /etc/uci-defaults/99-wrtbox >/dev/null 2>&1 || true
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/*
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true

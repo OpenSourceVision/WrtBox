@@ -49,10 +49,9 @@ function stripAnsi(s) {
 function trimCoreLog() {
 	let st = fs.stat(CORE_LOG);
 	if (!st || st.size <= CORE_LOG_MAX) return;
-	let tmp = '/tmp/.sing-box.log.tail';
-	runCmd('tail -c 524288 ' + shellQuote(CORE_LOG) + ' > ' + shellQuote(tmp) +
-		' && cat ' + shellQuote(tmp) + ' > ' + shellQuote(CORE_LOG) +
-		' && rm -f ' + shellQuote(tmp));
+	/* rotate-log.sh owns the tail+cat rewrite (cron and start_service call it
+	 * too), so reuse it instead of keeping a second copy here. */
+	runCmd('/usr/libexec/wrtbox/rotate-log.sh');
 }
 
 function readCoreLog() {
@@ -113,7 +112,6 @@ function inspectJsonFile(path) {
 	if (type(cfg) != 'object') return null;
 
 	let modes = [];
-	let tunIfaces = [];
 	/* Which interception the config actually uses. tun and ebpf are mutually
 	 * exclusive in practice, but report both when a hand-written config has
 	 * them side by side so the UI never claims a single mode. */
@@ -127,8 +125,6 @@ function inspectJsonFile(path) {
 	let apiSecret = '';
 	let apiDashboard = false;
 	let apiPath = '';
-	let ruleSets = 0;
-	let outbounds = 0;
 	/* Inbounds that listen on a port, as structured data: the UI labels them by
 	 * what they serve (proxy, DNS) instead of echoing "mixed (:7890)". The
 	 * interception inbounds (tun/ebpf) are not listeners of that kind - they are
@@ -142,7 +138,6 @@ function inspectJsonFile(path) {
 			let desc = t;
 			if (t == 'tun') {
 				let iface = ib.interface_name || 'tun0';
-				push(tunIfaces, iface);
 				desc = sprintf('tun (%s)', iface);
 				coreMode = (coreMode == 'ebpf') ? 'both' : 'tun';
 			} else if (t == 'ebpf') {
@@ -167,11 +162,6 @@ function inspectJsonFile(path) {
 			if (index(modes, desc) < 0) push(modes, desc);
 		}
 	}
-
-	if (type(cfg.outbounds) == 'array') outbounds = length(cfg.outbounds);
-
-	if (type(cfg.route) == 'object' && type(cfg.route.rule_set) == 'array')
-		ruleSets = length(cfg.route.rule_set);
 
 	if (type(cfg.services) == 'array') {
 		for (let srv in cfg.services) {
@@ -216,7 +206,6 @@ function inspectJsonFile(path) {
 		modes: modes,
 		mode: coreMode,
 		listeners: listeners,
-		tun_interfaces: tunIfaces,
 		clash_host: clashHost,
 		clash_port: clashPort,
 		clash_secret: clashSecret,
@@ -225,9 +214,7 @@ function inspectJsonFile(path) {
 		api_port: apiPort,
 		api_secret: apiSecret,
 		api_dashboard: apiDashboard,
-		api_path: apiPath,
-		rule_sets: ruleSets,
-		outbounds: outbounds
+		api_path: apiPath
 	};
 }
 
@@ -443,14 +430,12 @@ return {
 				return {
 					autostart: isServiceEnabled(),
 					running: running,
-					core_path: CORE_PATH,
 					core_exists: coreExists,
 					core_version: coreVersion,
 					core_tag: getMainOpt(cursor, 'core_tag', ''),
 					cdn_mode: getMainOpt(cursor, 'cdn_mode', 'auto'),
 					cdn_custom: getMainOpt(cursor, 'cdn_custom', ''),
 					arch: arch,
-					active_profile: activeId,
 					active_profile_name: activeName,
 					active_summary: activeSummary,
 					/* Nothing runs, nothing to measure: the UI shows a dash
@@ -618,7 +603,6 @@ return {
 					let id = s['.name'];
 					let filePath = sprintf('%s/%s.json', PROFILES_DIR, id);
 					let st = fs.stat(filePath);
-					let summary = st ? cachedSummary(filePath, id) : null;
 					push(list, {
 						id: id,
 						name: s.name || id,
@@ -627,8 +611,7 @@ return {
 						updated_at: s.updated_at || '',
 						size: st ? st.size : 0,
 						exists: st != null,
-						active: id == activeId,
-						summary: summary
+						active: id == activeId
 					});
 				});
 				return {
