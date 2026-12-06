@@ -170,6 +170,66 @@
 	line-height: 1.4;
 }
 
+/* Checkboxes: themes build them out of ::before/::after tiles, and once this
+ * page paints its own dark box those pseudo-elements show through as a white
+ * tile with a foreign grey tick. The box is drawn on the input itself and the
+ * tick is an inline SVG, so nothing is left for the theme to fill in. */
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox'],
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio'] {
+	position: relative;
+	display: inline-block;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--wrtbox-line);
+	border-radius: 4px;
+	background: var(--wrtbox-surface-strong);
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 12px 12px;
+	-webkit-appearance: none;
+	appearance: none;
+	box-shadow: none;
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio'])::before,
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio'])::after {
+	content: none;
+	background: none;
+	border: 0;
+	box-shadow: none;
+	-webkit-mask: none;
+	mask: none;
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio'],
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio']:checked {
+	border-radius: 50%;
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='checkbox']:checked {
+	border-color: var(--wrtbox-accent-solid);
+	background-color: var(--wrtbox-accent-solid);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.6 6.3 11.7 12.8 4.6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) input[type='radio']:checked {
+	border-color: var(--wrtbox-accent-solid);
+	background-color: var(--wrtbox-accent-solid);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3.2' fill='%23ffffff'/%3E%3C/svg%3E");
+	background-size: 8px 8px;
+}
+
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) :is(input[type='checkbox'], input[type='radio']):disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
 :is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page, .wrtbox-modal) option {
 	background: var(--wrtbox-surface);
 	color: var(--wrtbox-text);
@@ -185,6 +245,12 @@
 	outline: 2px solid var(--wrtbox-accent-soft);
 	outline-offset: 0;
 	box-shadow: none;
+}
+
+/* The last column holds right-aligned actions, so its caption lines up with
+ * them instead of floating at the left edge of a wide empty cell. */
+:is(.wrtbox-overview-page, .wrtbox-profiles-page, .wrtbox-log-page) .cbi-section-table thead th:last-child {
+	text-align: right;
 }
 
 /* ---------- Page scaffolding ---------- */
