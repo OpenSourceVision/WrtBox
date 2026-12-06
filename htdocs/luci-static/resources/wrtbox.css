@@ -421,10 +421,15 @@
 }
 
 /* Left: service status + configuration. Right: core. Equal columns and equal
- * heights, so the two cards read as one row rather than two loose boxes. */
+ * heights, so the two cards read as one row rather than two loose boxes.
+ *
+ * The column floor is what keeps the rows even: a card narrower than this
+ * cannot hold a split row's two label/value pairs on one line, the values
+ * wrap, and that row grows taller than its neighbours. auto-fit drops to a
+ * single column as soon as two cards no longer fit at that width. */
 .wrtbox-dash {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr));
 	gap: 16px;
 	align-items: stretch;
 }
@@ -562,9 +567,9 @@
  * floor; shorter rows centre themselves inside it. */
 .wrtbox-kv {
 	display: grid;
-	grid-template-columns: minmax(88px, 120px) minmax(0, 1fr);
+	grid-template-columns: 92px minmax(0, 1fr);
 	gap: 5px 14.5px;
-	align-items: baseline;
+	align-items: center;
 	align-content: center;
 	box-sizing: border-box;
 	flex: 0 0 auto;
@@ -1145,9 +1150,11 @@
 
 /* One row, two short key/value pairs side by side: the second label starts on
  * the same column rhythm as the first, so the pair reads as two columns and
- * the rows above and below still line up. */
+ * the rows above and below still line up. The label columns are fixed rather
+ * than elastic: an elastic one grows into the value column on a narrow card,
+ * and the value - a port, a clock - then wraps to a second line. */
 .wrtbox-kv.is-split {
-	grid-template-columns: minmax(88px, 120px) minmax(0, 1fr) minmax(88px, 120px) minmax(0, 1fr);
+	grid-template-columns: 92px minmax(0, 1fr) 92px minmax(0, 1fr);
 }
 
 .wrtbox-kv.is-split > .wrtbox-kv-label.is-second {
