@@ -17,6 +17,9 @@ msgstr ""
 msgid "Activate"
 msgstr ""
 
+msgid "Activate another profile before deleting the active one."
+msgstr ""
+
 msgid "Activation failed: %s"
 msgstr ""
 

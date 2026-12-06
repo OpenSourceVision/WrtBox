@@ -97,6 +97,19 @@ stop_service() {
 	log_msg "Service stopped"
 }
 
+# Package managers inject a default_postinst() that enables and starts every
+# init script on a fresh install, overriding the uci-defaults "disable" when
+# autostart=0. rcS invokes S-links with "boot", so guard that path: with the
+# switch off, drop the leftover link and do not start. A manual
+# "/etc/init.d/wrtbox start" still takes the ordinary start path.
+boot() {
+	if [ "$(uci -q get wrtbox.main.autostart)" != "1" ]; then
+		/etc/init.d/wrtbox disable >/dev/null 2>&1 || true
+		return 0
+	fi
+	start
+}
+
 # Every `uci commit wrtbox` fires this trigger, including changes that have
 # nothing to do with the service (a panel port, a subscription URL, the boot
 # switch itself). Cycling unconditionally would start a stopped service as a

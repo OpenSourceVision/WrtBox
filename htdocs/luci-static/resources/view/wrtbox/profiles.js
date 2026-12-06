@@ -284,6 +284,10 @@ return view.extend({
 
 	handleDelete: function(profile, button) {
 		var self = this;
+		if (profile.active) {
+			this.setStatusMsg(_('Activate another profile before deleting the active one.'), true);
+			return;
+		}
 		if (this.pendingDeleteId !== profile.id) {
 			this.pendingDeleteId = profile.id;
 			button.textContent = _('Confirm Delete');
@@ -310,7 +314,13 @@ return view.extend({
 			var status = p.active ? _('Active') : _('Inactive');
 			var actions = [E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-apply', 'disabled': p.active ? '' : null, 'click': function() { self.handleActivate(p); } }, _('Activate'))];
 			if (p.type === 'subscription') actions.push(E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-action', 'click': function() { self.handleUpdateSub(p.id, p.name); } }, _('Update')));
-			var delBtn = E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-negative', 'click': function() { self.handleDelete(p, delBtn); } }, _('Delete'));
+			var delBtn = E('button', {
+				'type': 'button',
+				'class': 'cbi-button cbi-button-negative',
+				'disabled': p.active ? '' : null,
+				'title': p.active ? _('Activate another profile before deleting the active one.') : null,
+				'click': function() { self.handleDelete(p, delBtn); }
+			}, _('Delete'));
 			actions.push(E('button', { 'type': 'button', 'class': 'cbi-button', 'click': function() { self.openProfileModal(p.type, p); } }, _('Edit')), delBtn);
 			self.tbodyEl.appendChild(E('tr', {}, [
 				E('td', {}, [E('strong', {}, p.name || '-'), p.url ? E('div', { 'class': 'wrtbox-sub-url' }, p.url) : '']),

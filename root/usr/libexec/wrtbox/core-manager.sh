@@ -10,7 +10,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="7"
+CORE_MANAGER_REV="8"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -24,6 +24,12 @@ SOURCE_CACHE="/tmp/wrtbox_sources"
 SOURCE_TTL=3600
 RELEASE_CACHE="/tmp/wrtbox_release.json"
 RELEASE_TTL=600
+# A core uninstall stops the service and deletes the binary. Remember that it
+# was running so the next install can resume it. This is a plain file rather
+# than UCI because committing UCI fires procd's reload trigger; the timestamp
+# keeps a stale flag from starting the service days later.
+RESUME_FLAG="/etc/wrtbox/.resume-after-install"
+RESUME_TTL=3600
 
 log_task() {
 	mkdir -p /tmp/log
@@ -300,6 +306,21 @@ wait_running() {
 		n=$((n + 1))
 	done
 	return 1
+}
+
+resume_flag_valid() {
+	[ -f "$RESUME_FLAG" ] || return 1
+	local ts now
+	ts="$(cat "$RESUME_FLAG" 2>/dev/null)"
+	case "$ts" in
+		''|*[!0-9]*) rm -f "$RESUME_FLAG"; return 1 ;;
+	esac
+	now="$(date +%s)"
+	if [ $((now - ts)) -gt "$RESUME_TTL" ]; then
+		rm -f "$RESUME_FLAG"
+		return 1
+	fi
+	return 0
 }
 
 restore_backup_core() {
@@ -942,6 +963,27 @@ install_core() {
 	uci set "wrtbox.main.core_tag=$tag"
 	uci commit wrtbox
 
+	# A previous uninstall stopped the service to remove the binary. Now that
+	# a working core is installed again, resume it. Best-effort: the install
+	# already succeeded and there is no backup core to roll back to, so a
+	# service that cannot start (for example a bad config) must not turn the
+	# task into a failure. An upgrade that was already running is handled by
+	# the was_running branch above; here we only avoid starting it twice.
+	if resume_flag_valid; then
+		if service_running; then
+			log_task "Service already running after install; clearing resume flag"
+		else
+			set_task_state "running" 95 "Resuming service..."
+			/etc/init.d/wrtbox start >/dev/null 2>&1 || true
+			if wait_running; then
+				log_task "Service resumed after core reinstall"
+			else
+				log_task "WARN: service did not resume after core reinstall; start it manually"
+			fi
+		fi
+		rm -f "$RESUME_FLAG"
+	fi
+
 	set_task_state "success" 100 "Installed ${tag} successfully"
 	log_task "Successfully installed ${tag} to ${CORE_PATH}"
 	printf '{"ok":true,"tag":"%s","core_path":"%s"}\n' "$tag" "$CORE_PATH"
@@ -949,6 +991,7 @@ install_core() {
 }
 
 uninstall_core() {
+	local was_running=0
 	if [ -f "$TASK_LOCK" ]; then
 		local old_pid
 		old_pid="$(cat "$TASK_LOCK" 2>/dev/null)"
@@ -959,12 +1002,23 @@ uninstall_core() {
 	fi
 
 	if service_running; then
+		was_running=1
 		/etc/init.d/wrtbox stop >/dev/null 2>&1 || true
 	fi
 
 	rm -f "$CORE_PATH" "${CORE_PATH}.new" "$CORE_BACKUP"
 	uci -q delete wrtbox.main.core_tag || true
 	uci commit wrtbox
+
+	# Only a running service creates a resume intent. A second uninstall with
+	# the service already stopped means the user does not want it brought back.
+	if [ "$was_running" -eq 1 ]; then
+		mkdir -p /etc/wrtbox
+		date +%s > "$RESUME_FLAG"
+		log_task "Service was running; will resume it after the next core install"
+	else
+		rm -f "$RESUME_FLAG"
+	fi
 	set_task_state "idle" 0 ""
 	log_task "Uninstalled core binary from ${CORE_PATH}"
 

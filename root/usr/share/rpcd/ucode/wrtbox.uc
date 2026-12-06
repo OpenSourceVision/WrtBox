@@ -6,6 +6,10 @@ let ubus = require('ubus').connect();
 
 const PROFILES_DIR = '/etc/wrtbox/profiles';
 const ACTIVE_CONF = '/etc/wrtbox/active.json';
+/* Shared with core-manager.sh: set when a running service is stopped by a
+ * core uninstall, consumed after the next successful install. A plain file,
+ * not UCI, because committing UCI fires procd's reload trigger. */
+const RESUME_FLAG = '/etc/wrtbox/.resume-after-install';
 const CORE_PATH = '/usr/libexec/wrtbox/sing-box';
 const CORE_MANAGER = '/usr/libexec/wrtbox/core-manager.sh';
 const TASK_STATE = '/tmp/wrtbox_core_task.json';
@@ -73,14 +77,6 @@ function readCoreLog() {
 function getMainOpt(cursor, key, def) {
 	let v = cursor.get('wrtbox', 'main', key);
 	return (v !== null && v !== '') ? v : def;
-}
-
-function isServiceEnabled() {
-	let files = fs.lsdir('/etc/rc.d') || [];
-	for (let f in files)
-		if (match(f, /^S[0-9]+wrtbox$/))
-			return true;
-	return false;
 }
 
 function hasConfigSource(cursor) {
@@ -428,7 +424,10 @@ return {
 				let activeSummary = activeSummaryOf(cursor);
 
 				return {
-					autostart: isServiceEnabled(),
+					/* UCI is the source of truth: the package manager can
+					 * leave an rc.d link behind on a fresh install, and
+					 * init.d's boot() guard removes it at the next boot. */
+					autostart: getMainOpt(cursor, 'autostart', '0') == '1',
 					running: running,
 					core_exists: coreExists,
 					core_version: coreVersion,
@@ -462,6 +461,9 @@ return {
 						return { ok: false, error: 'config_missing' };
 					}
 				}
+				/* A deliberate stop cancels a pending "resume after core
+				 * reinstall" intent: the user no longer wants it running. */
+				if (act == 'stop' && fs.stat(RESUME_FLAG)) fs.unlink(RESUME_FLAG);
 				let rc = system(['/etc/init.d/wrtbox', act]);
 				let error = rc == 0 ? null : ((act == 'start' || act == 'restart') ? 'service_start_failed' : 'service_action_failed');
 				return { ok: rc == 0, rc: rc, error: error };
@@ -566,12 +568,17 @@ return {
 				// trigger would cycle it back up. Turning the switch on only
 				// arms the boot link, it does not start anything now.
 				let rc = system(['/etc/init.d/wrtbox', on == '1' ? 'enable' : 'disable']);
+				if (rc != 0) {
+					/* Do not commit a value the boot link disagrees with. */
+					return { ok: false, error: 'Failed to update the boot link' };
+				}
 				if (on == '0') {
 					system(['/etc/init.d/wrtbox', 'stop']);
+					if (fs.stat(RESUME_FLAG)) fs.unlink(RESUME_FLAG);
 				}
 				cursor.set('wrtbox', 'main', 'autostart', on);
 				cursor.commit('wrtbox');
-				return { ok: rc == 0, autostart: on == '1' };
+				return { ok: true, autostart: on == '1' };
 			}
 		},
 
@@ -722,8 +729,12 @@ return {
 				if (!validId(id)) return { ok: false, error: 'Invalid profile ID' };
 				let cursor = uci.cursor();
 				let activeId = getMainOpt(cursor, 'active_profile', '');
+				/* Deleting the running profile would only clear the pointer: the
+				 * service keeps using the already-prepared active.json, while the
+				 * UI claims no profile is active. Refuse instead of leaving that
+				 * invisible mismatch behind. */
 				if (activeId == id) {
-					cursor.set('wrtbox', 'main', 'active_profile', '');
+					return { ok: false, error: 'Cannot delete the active profile. Activate another profile first.' };
 				}
 				cursor.delete('wrtbox', id);
 				cursor.commit('wrtbox');
@@ -775,14 +786,21 @@ return {
 			args: { auto_update: '', cron: '', user_agent: '' },
 			call: function(req) {
 				let autoUpdate = (req.args.auto_update == '1' || req.args.auto_update == 'true') ? '1' : '0';
-				let cron = trim(req.args.cron || '0 5 * * *');
+				/* The UI only offers a daily time, so "M H * * *" is the sole
+				 * accepted shape. A five-field free-form check used to let
+				 * things like "99 99 * * *" through: busybox cron drops the
+				 * line and auto-update silently never runs. */
+				let cron = trim(replace(req.args.cron || '0 5 * * *', /[ \t]+/g, ' '));
 				let ua = trim(req.args.user_agent || 'sing-box');
 				if (cron == '') cron = '0 5 * * *';
-				if (!match(cron, /^[^ \t\n]+([ \t]+[^ \t\n]+){4}$/)) {
-					return { ok: false, error: 'Invalid cron expression (must have 5 fields)' };
+				if (!match(cron, /^[0-5]?[0-9] ([01]?[0-9]|2[0-3]) \* \* \*$/)) {
+					return { ok: false, error: 'Invalid cron expression (expected "M H * * *")' };
 				}
 				if (ua == '') ua = 'sing-box';
 				ua = replace(ua, /[\r\n\t]/g, '');
+				ua = replace(ua, '"', '');
+				ua = replace(ua, "'", '');
+				ua = replace(ua, '\\', '');
 
 				let cursor = uci.cursor();
 				cursor.set('wrtbox', 'main', 'sub_auto_update', autoUpdate);
