@@ -9,7 +9,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="4"
+CORE_MANAGER_REV="5"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -192,6 +192,14 @@ probe_sources() {
 
 # Ordered download sources: optional custom prefix, mirrors by measured
 # latency and finally the direct GitHub endpoint.
+#
+# When the probe reaches nothing this returns failure instead of falling back
+# to "try all eleven mirrors in turn". That fallback used to be the worst case
+# of a failed check: eleven mirrors x (atom 12 s + asset list 10 s) is minutes
+# of waiting before the UI can say "no network". Nothing that cannot answer the
+# feed in six seconds will deliver a 30 MB archive anyway, so the honest answer
+# is the fast one. A custom prefix is still tried: the user pinned it, and it
+# may sit on a host the probe does not know.
 ordered_sources() {
 	local mode custom probed
 	mode="$(get_uci cdn_mode auto)"
@@ -201,22 +209,56 @@ ordered_sources() {
 		return 0
 	fi
 	probed="$(probe_sources | awk '{ print $2 }')"
+	if [ -z "$probed" ]; then
+		if [ -n "$custom" ]; then
+			printf '%s\n%s\n' "$custom" 'direct'
+		fi
+		return 1
+	fi
 	{
 		[ -n "$custom" ] && printf '%s\n' "$custom"
-		if [ -n "$probed" ]; then
-			printf '%s\n' "$probed"
-		else
-			# The probe uses strict timeouts; a mirror that answers slowly
-			# is still usable by the downloader. Never degrade to direct
-			# GitHub only, which is unreachable on many networks.
-			printf '%s\n' $DEFAULT_CDNS
-		fi
+		printf '%s\n' "$probed"
 		printf 'direct\n'
 	} | awk 'NF && !seen[$0]++'
 }
 
 top_sources() {
 	ordered_sources | awk 'NR <= 3'
+}
+
+# Rank mirrors by how fast they actually deliver the asset, measured with a
+# 256 KB range request. The feed probe measures metadata latency, which says
+# little about a 30 MB transfer: a mirror that answers the feed in 200 ms can
+# crawl at 20 KB/s, and the downloader would then sit on it for minutes before
+# moving to the next source. Empty output means no mirror served the range, so
+# the caller keeps the probe order.
+rank_asset_sources() {
+	local url="$1"
+	local dir="/tmp/wrtbox_speed_$$"
+	local i=0 prefix speed code res u
+
+	rm -rf "$dir"
+	mkdir -p "$dir" || return 1
+	for prefix in $(ordered_sources 2>/dev/null); do
+		i=$((i + 1))
+		(
+			u="$(prefix_url "$prefix" "$url")"
+			res="$(curl -fsSL -r 0-262143 -o /dev/null -w '%{http_code} %{speed_download}' \
+				--connect-timeout 4 --max-time 8 \
+				-H "User-Agent: luci-app-wrtbox" "$u" 2>/dev/null)"
+			code="$(printf '%s' "$res" | awk '{ print $1 }')"
+			speed="$(printf '%s' "$res" | awk '{ print $2 }')"
+			case "$code" in
+				''|*[!0-9]*) exit 0 ;;
+			esac
+			[ "$code" -ge 200 ] && [ "$code" -lt 400 ] || exit 0
+			awk -v s="${speed:-0}" 'BEGIN { exit (s > 0) ? 0 : 1 }' || exit 0
+			printf '%s\t%s\n' "$speed" "$prefix" >> "$dir/$i"
+		) &
+	done
+	wait
+	cat "$dir"/* 2>/dev/null | sort -rn | cut -f2
+	rm -rf "$dir"
 }
 
 get_current_version() {
@@ -611,11 +653,16 @@ download_asset() {
 	local dest="$2"
 	local total="${3:-0}"
 	local label="$4"
-	local prefix url rc cpid cur last_cur last_pct idle pct msg
+	local prefix url rc cpid cur last_cur last_pct idle pct msg order
 
 	case "$total" in ''|*[!0-9]*) total=0;; esac
 
-	for prefix in $(ordered_sources); do
+	# Measure the real asset before committing to it: the fastest mirror for
+	# metadata is not always the fastest for 30 MB. The probe order stays as a
+	# tail so a mirror that refuses range requests but serves the file is still
+	# tried after the measured ones.
+	order="$(rank_asset_sources "$raw_url")"
+	for prefix in $( { printf '%s\n' "$order"; ordered_sources; } | awk 'NF && !seen[$0]++' ); do
 		url="$(prefix_url "$prefix" "$raw_url")"
 		log_task "Download attempt: ${url}"
 		rm -f "$dest"
