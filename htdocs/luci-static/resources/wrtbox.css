@@ -567,17 +567,19 @@
 	align-items: baseline;
 	align-content: center;
 	box-sizing: border-box;
+	flex: 0 0 auto;
 	min-height: 62.5px;
 	padding: 9.5px 0;
 }
 
-/* Fills the height the neighbouring card dictates, spreading the rows instead
- * of parking the slack in one band above the footer. */
+/* Rows keep their own height instead of being spread over the card: the card
+ * next door is taller, and justifying the list would stretch the gaps between
+ * rows unevenly, which is exactly what makes a table look off. */
 .wrtbox-kv-list {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
-	justify-content: space-between;
+	justify-content: flex-start;
 	margin-top: -5px;
 }
 

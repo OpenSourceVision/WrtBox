@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '14';
+var CSS_VERSION = '15';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -1002,22 +1002,20 @@ return view.extend({
 		var listenerLabel = function(ib) {
 			return listenerLabels[ib.type] || _('%s Port').format(String(ib.type || '').toUpperCase());
 		};
-		/* The caption says what the port speaks, not what sing-box calls the
-		 * inbound: "mixed" means nothing to someone copying the port into a
-		 * client, while "HTTP / SOCKS" is exactly the choice it offers. The
-		 * sing-box name stays in the tooltip for anyone comparing with the
-		 * configuration. */
+		/* What the port speaks, and the sing-box name for it, live in the tooltip:
+		 * printing them beside the number needs a second line on this narrow
+		 * column, which would make that row taller than every other row. */
 		var listenerTools = {
 			mixed: 'HTTP / SOCKS',
 			socks: 'SOCKS5',
 			http: 'HTTP',
-			direct: 'DNS'
+			direct: ''
 		};
 		var listenerValue = function(ib) {
-			var note = listenerTools[ib.type] || ib.type || '';
+			var note = listenerTools[ib.type] || '';
 			if (ib.network) note += (note ? ' · ' : '') + String(ib.network).toUpperCase();
-			if (!note) return String(ib.port);
-			return [String(ib.port), E('div', { 'class': 'wrtbox-kv-sub', 'title': ib.type || '' }, note)];
+			var hint = (ib.type || '') + (note ? ' (' + note + ')' : '');
+			return E('span', { 'title': hint }, String(ib.port));
 		};
 
 		var listenerRows = [];
@@ -1050,9 +1048,9 @@ return view.extend({
 
 		var runtime = st.runtime || null;
 		var runtimeRow = (isRunning && runtime && runtime.uptime > 0)
-			? makeSplitRow(_('Uptime'), formatUptime(runtime.uptime),
-				_('Memory'), formatMemory(runtime.rss))
-			: makeSplitRow(_('Uptime'), '-', _('Memory'), '-');
+			? makeSplitRow(_('Running Time'), formatUptime(runtime.uptime),
+				_('Memory Usage'), formatMemory(runtime.rss))
+			: makeSplitRow(_('Running Time'), '-', _('Memory Usage'), '-');
 
 		/* The configuration rows and the service controls belong together: the
 		 * rows are what the buttons act on, so they share one card instead of

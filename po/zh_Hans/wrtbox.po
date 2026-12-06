@@ -524,12 +524,6 @@ msgid "Install failed"
 msgstr "安装失败"
 
 
-msgid "Uptime"
-msgstr "运行时长"
-
-msgid "Memory"
-msgstr "内存占用"
-
 msgid "%d s"
 msgstr "%d 秒"
 
@@ -541,3 +535,10 @@ msgstr "%d 小时 %d 分"
 
 msgid "%d d %d h"
 msgstr "%d 天 %d 小时"
+
+
+msgid "Running Time"
+msgstr "运行时间"
+
+msgid "Memory Usage"
+msgstr "内存占用"

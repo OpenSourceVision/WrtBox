@@ -237,7 +237,7 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
-msgid "Memory"
+msgid "Memory Usage"
 msgstr ""
 
 msgid "Name"
@@ -364,6 +364,9 @@ msgid "Running"
 msgstr ""
 
 msgid "Running (PID: %s, RAM: %s)"
+msgstr ""
+
+msgid "Running Time"
 msgstr ""
 
 msgid "Runs every day at the router local time."
@@ -522,9 +525,6 @@ msgstr ""
 msgid "Upload JSON"
 msgstr ""
 
-msgid "Uptime"
-msgstr ""
-
 msgid "User-Agent"
 msgstr ""
 
@@ -540,4 +540,5 @@ msgstr ""
 
 msgid "clash_api is not configured in the active profile"
 msgstr ""
+
 
