@@ -57,7 +57,7 @@ var callSaveCoreSettings = rpc.declare({
 /* Bump when the stylesheet changes: browsers keep an unchanged stylesheet URL
  * in cache across plugin updates, and half-new markup with an old stylesheet
  * looks broken in ways that are hard to explain. */
-var CSS_VERSION = '10';
+var CSS_VERSION = '11';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -66,6 +66,40 @@ function loadStylesheet() {
 	link.rel = 'stylesheet';
 	link.href = '/luci-static/resources/wrtbox.css?v=' + CSS_VERSION;
 	document.head.appendChild(link);
+}
+
+/* Which mode the shell is actually in. Themes say "dark" in two different ways:
+ * Argon in auto mode is a prefers-color-scheme media query, Argon in dark mode
+ * swaps in dark.css outright and the media query never fires. The page behind
+ * the plugin is the ground truth, so sample its background and decide by
+ * luminance; only fall back to the media query when that colour is unusable
+ * (transparent body, background image only). */
+function themeScheme() {
+	var bg = '';
+
+	try {
+		bg = window.getComputedStyle(document.body || document.documentElement).backgroundColor || '';
+	} catch (e) {
+		bg = '';
+	}
+
+	var match = /rgba?\(([^)]+)\)/.exec(bg);
+
+	if (match) {
+		var parts = match[1].split(',').map(function(v) { return parseFloat(v); });
+
+		if (parts.length >= 3 && (parts.length < 4 || parts[3] > 0.5)) {
+			var linear = function(c) {
+				c = c / 255;
+				return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+			};
+			var lum = 0.2126 * linear(parts[0]) + 0.7152 * linear(parts[1]) + 0.0722 * linear(parts[2]);
+
+			return lum < 0.42 ? 'dark' : 'light';
+		}
+	}
+
+	return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
 }
 
 function isWildcardHost(host) {
@@ -129,7 +163,20 @@ return view.extend({
 	autostartPending: null,
 
 	load: function() {
-		return Promise.all([callGetStatus(), callGetCoreTask()]);
+		var self = this;
+
+		/* The cached release is read here as well as after a manual check: it is
+		 * the result of the last check, so a page opened later can still show the
+		 * latest stable version without hitting the network. Reading the cache is
+		 * local and silent; only the button starts a real check. */
+		return Promise.all([callGetStatus(), callGetCoreTask(), callGetCoreCheck()]).then(function(res) {
+			var cached = res[2];
+
+			if (cached && cached.tag && !cached.pending && !cached.error)
+				self.coreLatest = cached;
+
+			return res;
+		});
 	},
 
 	/* Labels stay put while an action runs: swapping "Start" for "Starting..."
@@ -615,7 +662,10 @@ return view.extend({
 	 * inheriting whatever theme is active. */
 	showDialog: function(title, children) {
 		var dlg = ui.showModal(title, children);
-		if (dlg && dlg.classList) dlg.classList.add('wrtbox-dialog');
+		if (dlg && dlg.classList) {
+			dlg.classList.add('wrtbox-dialog');
+			dlg.setAttribute('data-wrtbox-scheme', themeScheme());
+		}
 		return dlg;
 	},
 
@@ -1060,7 +1110,7 @@ return view.extend({
 		};
 		poll.add(this.statusPollFn, 10);
 
-		return E('div', { 'class': 'cbi-map wrtbox-overview-page' }, [
+		return E('div', { 'class': 'cbi-map wrtbox-overview-page', 'data-wrtbox-scheme': themeScheme() }, [
 			this.overviewContainerEl
 		]);
 	},

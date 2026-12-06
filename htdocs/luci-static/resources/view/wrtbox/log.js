@@ -7,7 +7,7 @@ var callGetLogs = rpc.declare({ object: 'luci.wrtbox', method: 'get_logs', param
 var callClearLogs = rpc.declare({ object: 'luci.wrtbox', method: 'clear_logs', params: ['type'] });
 
 /* Keep in step with CSS_VERSION in overview.js and profiles.js. */
-var CSS_VERSION = '10';
+var CSS_VERSION = '11';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -16,6 +16,40 @@ function loadStylesheet() {
 	link.rel = 'stylesheet';
 	link.href = '/luci-static/resources/wrtbox.css?v=' + CSS_VERSION;
 	document.head.appendChild(link);
+}
+
+/* Which mode the shell is actually in. Themes say "dark" in two different ways:
+ * Argon in auto mode is a prefers-color-scheme media query, Argon in dark mode
+ * swaps in dark.css outright and the media query never fires. The page behind
+ * the plugin is the ground truth, so sample its background and decide by
+ * luminance; only fall back to the media query when that colour is unusable
+ * (transparent body, background image only). */
+function themeScheme() {
+	var bg = '';
+
+	try {
+		bg = window.getComputedStyle(document.body || document.documentElement).backgroundColor || '';
+	} catch (e) {
+		bg = '';
+	}
+
+	var match = /rgba?\(([^)]+)\)/.exec(bg);
+
+	if (match) {
+		var parts = match[1].split(',').map(function(v) { return parseFloat(v); });
+
+		if (parts.length >= 3 && (parts.length < 4 || parts[3] > 0.5)) {
+			var linear = function(c) {
+				c = c / 255;
+				return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+			};
+			var lum = 0.2126 * linear(parts[0]) + 0.7152 * linear(parts[1]) + 0.0722 * linear(parts[2]);
+
+			return lum < 0.42 ? 'dark' : 'light';
+		}
+	}
+
+	return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
 }
 
 return view.extend({
@@ -52,7 +86,7 @@ return view.extend({
 
 		poll.add(function() { return self.refreshLogs(); }, 4);
 
-		return E('div', { 'class': 'cbi-map wrtbox-log-page' }, [
+		return E('div', { 'class': 'cbi-map wrtbox-log-page', 'data-wrtbox-scheme': themeScheme() }, [
 			E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'wrtbox-card-head' }, [
 					E('h3', {}, _('Log Viewer')),

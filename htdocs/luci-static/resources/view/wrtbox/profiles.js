@@ -13,7 +13,7 @@ var callSaveSubSettings = rpc.declare({ object: 'luci.wrtbox', method: 'save_sub
 
 /* Same value as CSS_VERSION in overview.js: the three views share one
  * stylesheet, and a stale cached copy is the usual cause of a half-styled page. */
-var CSS_VERSION = '10';
+var CSS_VERSION = '11';
 
 function loadStylesheet() {
 	if (document.getElementById('wrtbox-theme-style')) return;
@@ -22,6 +22,40 @@ function loadStylesheet() {
 	link.rel = 'stylesheet';
 	link.href = '/luci-static/resources/wrtbox.css?v=' + CSS_VERSION;
 	document.head.appendChild(link);
+}
+
+/* Which mode the shell is actually in. Themes say "dark" in two different ways:
+ * Argon in auto mode is a prefers-color-scheme media query, Argon in dark mode
+ * swaps in dark.css outright and the media query never fires. The page behind
+ * the plugin is the ground truth, so sample its background and decide by
+ * luminance; only fall back to the media query when that colour is unusable
+ * (transparent body, background image only). */
+function themeScheme() {
+	var bg = '';
+
+	try {
+		bg = window.getComputedStyle(document.body || document.documentElement).backgroundColor || '';
+	} catch (e) {
+		bg = '';
+	}
+
+	var match = /rgba?\(([^)]+)\)/.exec(bg);
+
+	if (match) {
+		var parts = match[1].split(',').map(function(v) { return parseFloat(v); });
+
+		if (parts.length >= 3 && (parts.length < 4 || parts[3] > 0.5)) {
+			var linear = function(c) {
+				c = c / 255;
+				return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+			};
+			var lum = 0.2126 * linear(parts[0]) + 0.7152 * linear(parts[1]) + 0.0722 * linear(parts[2]);
+
+			return lum < 0.42 ? 'dark' : 'light';
+		}
+	}
+
+	return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
 }
 
 function formatSize(bytes) {
@@ -81,7 +115,10 @@ return view.extend({
 	 * title and backdrop over to wrtbox.css instead of the active theme. */
 	showDialog: function(title, children) {
 		var dlg = ui.showModal(title, children);
-		if (dlg && dlg.classList) dlg.classList.add('wrtbox-dialog');
+		if (dlg && dlg.classList) {
+			dlg.classList.add('wrtbox-dialog');
+			dlg.setAttribute('data-wrtbox-scheme', themeScheme());
+		}
 		return dlg;
 	},
 
@@ -339,7 +376,7 @@ return view.extend({
 		cronRow = E('div', { 'class': 'cbi-value', 'hidden': !settings.auto_update }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-time' }, _('Daily Update Time')), E('div', { 'class': 'cbi-value-field' }, [updateTime, cronHint])]);
 		var userAgentRow = E('div', { 'class': 'cbi-value' }, [E('label', { 'class': 'cbi-value-title', 'for': 'wrtbox-sub-ua' }, _('User-Agent')), E('div', { 'class': 'cbi-value-field' }, [userAgent])]);
 
-		return E('div', { 'class': 'cbi-map wrtbox-profiles-page' }, [
+		return E('div', { 'class': 'cbi-map wrtbox-profiles-page', 'data-wrtbox-scheme': themeScheme() }, [
 			E('div', { 'class': 'wrtbox-page-head' }, [
 				E('div', { 'class': 'wrtbox-toolbar' }, [
 					E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-positive', 'click': function() { self.openProfileModal('local', null); } }, _('Upload JSON')),
