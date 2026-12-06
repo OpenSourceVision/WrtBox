@@ -9,7 +9,7 @@
 REPO="reF1nd/sing-box-releases"
 # Bump whenever the installer logic changes; printed by `diag` so the running
 # revision on a device can be identified without guessing.
-CORE_MANAGER_REV="5"
+CORE_MANAGER_REV="6"
 API_URL="https://api.github.com/repos/${REPO}/releases?per_page=25"
 ATOM_URL="https://github.com/${REPO}/releases.atom"
 CORE_PATH="/usr/libexec/wrtbox/sing-box"
@@ -226,33 +226,53 @@ top_sources() {
 	ordered_sources | awk 'NR <= 3'
 }
 
-# Rank mirrors by how fast they actually deliver the asset, measured with a
-# 256 KB range request. The feed probe measures metadata latency, which says
-# little about a 30 MB transfer: a mirror that answers the feed in 200 ms can
-# crawl at 20 KB/s, and the downloader would then sit on it for minutes before
-# moving to the next source. Empty output means no mirror served the range, so
-# the caller keeps the probe order.
+# Rank the mirrors by how fast they actually deliver the asset, measured with a
+# 512 KB range request against the real file.
+#
+# Two things made the old ranking put direct GitHub first and then stall:
+#
+#  - it only measured ordered_sources(), the mirrors whose atom feed answered.
+#    A host can fail the feed and still serve release assets, and that list
+#    also carried direct GitHub, so the slowest option could win the race.
+#  - 256 KB is small enough to be answered from the first packets. On a link
+#    that throttles or resets long transfers the sample looks fast, the real
+#    download then died at 0.0 MB after 84 s, and only the next source worked.
+#
+# Every mirror is measured now, with a bigger sample, and direct GitHub is left
+# out on purpose: with CDN acceleration on, "fastest" means fastest mirror.
+# direct stays at the tail of the fallback chain in download_asset(), which is
+# where it belongs for the case no mirror serves the file at all.
+#
+# Empty output means no mirror served the range, so the caller keeps the
+# probe order.
 rank_asset_sources() {
 	local url="$1"
 	local dir="/tmp/wrtbox_speed_$$"
-	local i=0 prefix speed code res u
+	local i=0 prefix speed code res u mode custom list
+
+	mode="$(get_uci cdn_mode auto)"
+	[ "$mode" = "off" ] && return 0
+
+	custom="$(get_uci cdn_custom '')"
+	list="$(printf '%s\n%s\n' "$custom" "$DEFAULT_CDNS" | tr ' ' '\n' | awk 'NF && !seen[$0]++')"
 
 	rm -rf "$dir"
 	mkdir -p "$dir" || return 1
-	for prefix in $(ordered_sources 2>/dev/null); do
+	for prefix in $list; do
 		i=$((i + 1))
 		(
 			u="$(prefix_url "$prefix" "$url")"
-			res="$(curl -fsSL -r 0-262143 -o /dev/null -w '%{http_code} %{speed_download}' \
+			res="$(curl -fsSL -r 0-524287 -o /dev/null -w '%{http_code} %{speed_download}' \
 				--connect-timeout 4 --max-time 8 \
 				-H "User-Agent: luci-app-wrtbox" "$u" 2>/dev/null)"
 			code="$(printf '%s' "$res" | awk '{ print $1 }')"
-			speed="$(printf '%s' "$res" | awk '{ print $2 }')"
+			speed="$(printf '%s' "$res" | awk '{ printf "%d", $2 }')"
 			case "$code" in
 				''|*[!0-9]*) exit 0 ;;
 			esac
 			[ "$code" -ge 200 ] && [ "$code" -lt 400 ] || exit 0
-			awk -v s="${speed:-0}" 'BEGIN { exit (s > 0) ? 0 : 1 }' || exit 0
+			case "$speed" in ''|*[!0-9]*) exit 0 ;; esac
+			[ "$speed" -gt 0 ] || exit 0
 			printf '%s\t%s\n' "$speed" "$prefix" >> "$dir/$i"
 		) &
 	done
@@ -661,6 +681,10 @@ download_asset() {
 	# metadata is not always the fastest for 30 MB. The probe order stays as a
 	# tail so a mirror that refuses range requests but serves the file is still
 	# tried after the measured ones.
+	#
+	# Eleven mirrors take up to eight seconds to rank; say so, otherwise the
+	# task sits on "Downloading 0.0 MB" and reads as a hang.
+	set_task_state "running" 30 "Measuring mirrors..."
 	order="$(rank_asset_sources "$raw_url")"
 	for prefix in $( { printf '%s\n' "$order"; ordered_sources; } | awk 'NF && !seen[$0]++' ); do
 		url="$(prefix_url "$prefix" "$raw_url")"
